@@ -1,0 +1,250 @@
+"""로컬 웹 화면 (127.0.0.1에서만 열림)."""
+from __future__ import annotations
+
+import io
+import os
+import socket
+import sys
+import threading
+import time
+import uuid
+import webbrowser
+from pathlib import Path
+from urllib.parse import quote
+
+from flask import Flask, abort, jsonify, request, send_file
+
+from .detect import analyze, find_header_row
+from .engine import DEFAULT_OPTIONS, process
+from .patterns import CATEGORIES
+from .pseudo import load_mapping, restore
+from .verify import verify
+from .xlsx_io import (NotXlsx, Package, PasswordRequired, Workbook, col_letter, decrypt_if_needed,
+                      encrypt_xlsx)
+
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+MAX_UPLOAD = 50 * 1024 * 1024
+PREVIEW_ROWS = 15
+
+
+def _static_dir() -> Path:
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    p = base / "static"
+    return p if p.exists() else base / "xlsxmasker" / "static"
+
+
+class Jobs:
+    def __init__(self):
+        self.items: dict[str, dict] = {}
+        self.lock = threading.Lock()
+
+    def add(self, job: dict) -> str:
+        jid = uuid.uuid4().hex
+        with self.lock:
+            # 오래된 작업 정리 (메모리에만 있으므로 최근 10개만 유지)
+            while len(self.items) >= 10:
+                self.items.pop(next(iter(self.items)))
+            self.items[jid] = job
+        return jid
+
+    def get(self, jid: str) -> dict:
+        job = self.items.get(jid)
+        if job is None:
+            abort(404)
+        return job
+
+
+def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
+    app = Flask(__name__, static_folder=None)
+    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
+    jobs = Jobs()
+    app.jobs = jobs
+
+    @app.before_request
+    def only_local():
+        # 다른 사이트가 이 PC의 서버에 접근하지 못하게 (DNS rebinding 방지)
+        host = (request.host or "").split(":")[0]
+        if host not in ("127.0.0.1", "localhost"):
+            abort(403)
+        if request.method == "POST":
+            origin = request.headers.get("Origin")
+            if origin and origin.split("://", 1)[-1].split(":")[0] not in ("127.0.0.1", "localhost"):
+                abort(403)
+
+    @app.errorhandler(PasswordRequired)
+    def _pw(e):
+        return jsonify(error=str(e), need_password=True), 401
+
+    @app.errorhandler(NotXlsx)
+    def _notxlsx(e):
+        return jsonify(error=str(e)), 400
+
+    @app.errorhandler(413)
+    def _too_big(e):
+        return jsonify(error="파일이 너무 큽니다 (최대 50MB)."), 413
+
+    @app.get("/")
+    def index():
+        html = (_static_dir() / "index.html").read_text(encoding="utf-8")
+        return html, 200, {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"}
+
+    @app.get("/api/meta")
+    def meta():
+        return jsonify(categories=CATEGORIES, options=DEFAULT_OPTIONS)
+
+    @app.post("/api/heartbeat")
+    def heartbeat():
+        if lifecycle:
+            lifecycle.beat()
+        return jsonify(ok=True)
+
+    @app.post("/api/upload")
+    def upload():
+        f = request.files.get("file")
+        if not f or not f.filename:
+            return jsonify(error="파일을 선택하세요."), 400
+        if not f.filename.lower().endswith((".xlsx", ".xlsm")):
+            return jsonify(error="xlsx 파일만 지원합니다. (xls·csv는 엑셀에서 xlsx로 저장한 뒤 사용하세요)"), 400
+        raw = f.read()
+        data, encrypted = decrypt_if_needed(raw, request.form.get("password") or None)
+        wb = Workbook(Package(data))
+        report = analyze(wb)
+        jid = jobs.add({"name": f.filename, "data": data, "encrypted": encrypted, "result": None})
+        return jsonify(job=jid, filename=f.filename, encrypted=encrypted, analysis=report)
+
+    @app.post("/api/job/<jid>/analyze")
+    def reanalyze(jid):
+        job = jobs.get(jid)
+        body = request.get_json(force=True) or {}
+        return jsonify(analysis=analyze(Workbook(Package(job["data"])), body.get("header_rows")))
+
+    @app.post("/api/job/<jid>/preview")
+    def preview(jid):
+        job = jobs.get(jid)
+        config = (request.get_json(force=True) or {}).get("config") or {}
+        result = process(job["data"], config)
+        return jsonify(sheets=_side_by_side(job["data"], result.output, config), stats=result.stats)
+
+    @app.post("/api/job/<jid>/process")
+    def run_process(jid):
+        job = jobs.get(jid)
+        body = request.get_json(force=True) or {}
+        config = body.get("config") or {}
+        result = process(job["data"], config)
+        if result.pseudo.entries and not body.get("map_password"):
+            return jsonify(error="가명처리를 하려면 대응표 암호를 입력하세요."), 400
+        report = verify(result.output, result.originals)
+        output = result.output
+        if body.get("result_password"):
+            output = encrypt_xlsx(output, body["result_password"])
+        mapping = result.pseudo.to_xlsx(body["map_password"]) if result.pseudo.entries else None
+        job["result"] = {"output": output, "mapping": mapping}
+        return jsonify(stats=result.stats, verify=report, has_mapping=mapping is not None,
+                       pseudonyms=len(result.pseudo.entries))
+
+    @app.get("/api/job/<jid>/download/<kind>")
+    def download(jid, kind):
+        job = jobs.get(jid)
+        res = job.get("result") or {}
+        stem = Path(job["name"]).stem
+        if kind == "result" and res.get("output"):
+            return _send(res["output"], f"{stem}_가림.xlsx")
+        if kind == "mapping" and res.get("mapping"):
+            return _send(res["mapping"], f"{stem}_가명대응표.xlsx")
+        abort(404)
+
+    @app.post("/api/job/<jid>/close")
+    def close_job(jid):
+        jobs.items.pop(jid, None)
+        return jsonify(ok=True)
+
+    @app.post("/api/restore")
+    def api_restore():
+        f = request.files.get("file")
+        m = request.files.get("mapping")
+        if not f or not m:
+            return jsonify(error="가명처리된 파일과 대응표를 모두 선택하세요."), 400
+        try:
+            mapping = load_mapping(m.read(), request.form.get("map_password") or None)
+        except PasswordRequired as e:
+            return jsonify(error=f"대응표: {e}", need_password=True), 401
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
+        data, n = restore(f.read(), request.form.get("password") or None, mapping)
+        resp = _send(data, f"{Path(f.filename).stem}_복원.xlsx")
+        resp.headers["X-Restored-Cells"] = str(n)
+        return resp
+
+    return app
+
+
+def _send(data: bytes, filename: str):
+    resp = send_file(io.BytesIO(data), mimetype=XLSX_MIME, as_attachment=True, download_name=filename)
+    resp.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
+    return resp
+
+
+def _side_by_side(before: bytes, after: bytes, config: dict) -> list[dict]:
+    """설정한 열만 원본/결과를 앞쪽 몇 행 나란히."""
+    wb_b, wb_a = Workbook(Package(before)), Workbook(Package(after))
+    header_override = {str(k): int(v) for k, v in (config.get("header_rows") or {}).items()}
+    keys = {k for k, v in (config.get("columns") or {}).items() if v.get("action", "keep") != "keep"}
+    out = []
+    for sb, sa in zip(wb_b.sheets, wb_a.sheets):
+        cols = sorted({k.split(":")[1] for k in keys if k.split(":")[0] == str(sb.index)},
+                      key=lambda c: (len(c), c))
+        if not cols:
+            continue
+        hr = header_override.get(str(sb.index), find_header_row(sb))
+        after_map = {c.ref: c.text for c in sa.cells}
+        grid: dict[int, dict[str, tuple[str, str]]] = {}
+        headers = {}
+        for c in sb.cells:
+            letter = col_letter(c.col)
+            if letter not in cols:
+                continue
+            if c.row == hr:
+                headers[letter] = c.text
+            elif hr < c.row <= hr + PREVIEW_ROWS:
+                grid.setdefault(c.row, {})[letter] = (c.text, after_map.get(c.ref, ""))
+        out.append({
+            "index": sb.index, "name": sb.name, "cols": cols, "headers": [headers.get(c, "") for c in cols],
+            "rows": [{"row": r, "cells": [grid[r].get(c, ("", "")) for c in cols]} for r in sorted(grid)],
+        })
+    return out
+
+
+class Lifecycle:
+    """마지막 브라우저 탭이 닫히면(신호가 끊기면) 프로그램 종료."""
+
+    def __init__(self, timeout: float = 20.0):
+        self.timeout = timeout
+        self.last = None
+
+    def beat(self):
+        self.last = time.monotonic()
+
+    def watch(self):
+        while True:
+            time.sleep(2)
+            if self.last is not None and time.monotonic() - self.last > self.timeout:
+                print("브라우저 탭이 닫혀 프로그램을 종료합니다.")
+                os._exit(0)
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def run(port: int = 0, open_browser: bool = True) -> None:
+    port = port or _free_port()
+    life = Lifecycle()
+    app = create_app(life)
+    threading.Thread(target=life.watch, daemon=True).start()
+    url = f"http://127.0.0.1:{port}/"
+    print(f"엑셀 개인정보 가리기: {url}  (이 창을 닫거나 브라우저 탭을 닫으면 종료됩니다)")
+    if open_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False, threaded=True)

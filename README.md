@@ -1,2 +1,36 @@
 # claude01
 클로드코드 성능 체감을 위한 프로젝트
+
+## 엑셀 개인정보 가리기 (xlsxmasker)
+
+xlsx 파일 속 개인정보를 **내 PC 안에서만** 찾아 마스킹하거나 가명처리합니다. 원본 서식은 그대로 유지됩니다.
+계획서: [docs/엑셀_개인정보_가리기_계획서.md](docs/엑셀_개인정보_가리기_계획서.md)
+
+### 실행
+```bash
+pip install -r requirements.txt
+python -m xlsxmasker            # 웹 화면 (브라우저가 열림, 마지막 탭을 닫으면 종료)
+```
+
+### 명령줄
+```bash
+python -m xlsxmasker analyze 명단.xlsx                      # 열마다 추천 보기
+python -m xlsxmasker mask 명단.xlsx                         # 추천대로 마스킹 → 명단_가림.xlsx
+python -m xlsxmasker mask 명단.xlsx --pseudo --map-password 암호   # 확실한 열은 가명 + 대응표
+python -m xlsxmasker restore 명단_가림.xlsx 명단_가명대응표.xlsx --map-password 암호
+```
+
+### 하는 일
+- 열 제목과 값 모양으로 개인정보 열 추천: 성명, 전화, 주민·외국인등록번호, 주소, 이메일, 카드, 계좌, 차량, 생년월일, 나이, 여권, 운전면허, 비고란 문장 속 개인정보
+- 열마다 마스킹 / 가명(성명001…) / 문장 속만 가리기 / 비우기 / 그대로
+- 숨긴 시트·행·열, 메모와 작성자, 문서 속성, 수식 계산값, 피벗 캐시, 차트·도형 글자, mailto 링크까지 정리
+- xlsx 내부 XML을 직접 고쳐 셀 값만 바꿈 (서식·차트·도형 유지)
+- 저장 후 결과 파일을 다시 열어 남은 개인정보 재검사
+- 암호 걸린 원본 열기, 가명 대응표는 암호(AES) 걸린 xlsx로 저장
+
+### 테스트
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests
+```
+LibreOffice가 설치되어 있으면 결과 파일을 실제로 열어 보는 테스트도 함께 실행됩니다.
