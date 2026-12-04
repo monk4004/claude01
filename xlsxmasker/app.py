@@ -16,6 +16,7 @@ from flask import Flask, abort, jsonify, request, send_file
 
 from .detect import analyze, find_header_row
 from .engine import DEFAULT_OPTIONS, process
+from .names import nfc, out_filename
 from .patterns import CATEGORIES
 from .pseudo import load_mapping, restore
 from .verify import verify
@@ -109,8 +110,9 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         data, encrypted = decrypt_if_needed(raw, request.form.get("password") or None)
         wb = Workbook(Package(data))
         report = analyze(wb)
-        jid = jobs.add({"name": f.filename, "data": data, "encrypted": encrypted, "result": None})
-        return jsonify(job=jid, filename=f.filename, encrypted=encrypted, analysis=report)
+        name = nfc(f.filename)
+        jid = jobs.add({"name": name, "data": data, "encrypted": encrypted, "result": None})
+        return jsonify(job=jid, filename=name, encrypted=encrypted, analysis=report)
 
     @app.post("/api/job/<jid>/analyze")
     def reanalyze(jid):
@@ -146,11 +148,10 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
     def download(jid, kind):
         job = jobs.get(jid)
         res = job.get("result") or {}
-        stem = Path(job["name"]).stem
         if kind == "result" and res.get("output"):
-            return _send(res["output"], f"{stem}_가림.xlsx")
+            return _send(res["output"], out_filename(job["name"], "가림"))
         if kind == "mapping" and res.get("mapping"):
-            return _send(res["mapping"], f"{stem}_가명대응표.xlsx")
+            return _send(res["mapping"], out_filename(job["name"], "가명대응표"))
         abort(404)
 
     @app.post("/api/job/<jid>/close")
@@ -171,7 +172,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         except ValueError as e:
             return jsonify(error=str(e)), 400
         data, n = restore(f.read(), request.form.get("password") or None, mapping)
-        resp = _send(data, f"{Path(f.filename).stem}_복원.xlsx")
+        resp = _send(data, out_filename(f.filename, "복원"))
         resp.headers["X-Restored-Cells"] = str(n)
         return resp
 
