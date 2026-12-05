@@ -71,13 +71,15 @@ def _resolve_columns(config: dict) -> dict[str, dict]:
     return cols
 
 
-def process(data: bytes, config: dict, password: str | None = None, preview_rows: int = 0) -> Result:
+def process(data: bytes, config: dict, password: str | None = None, preview_rows: int = 0,
+            pseudo: Pseudonymizer | None = None) -> Result:
+    """pseudo를 넘기면 여러 파일에 같은 가명표를 씀 (같은 사람 = 같은 가명)."""
     pkg = Package(data, password)
     wb = Workbook(pkg)
     cols = _resolve_columns(config)
     opts = DEFAULT_OPTIONS | (config.get("options") or {})
     header_override = {str(k): int(v) for k, v in (config.get("header_rows") or {}).items()}
-    pseudo = Pseudonymizer()
+    pseudo = pseudo if pseudo is not None else Pseudonymizer()
     replacements: dict[str, str] = {}
     stats = {"cells": 0, "by_column": {}, "formula_caches": 0, "comments": 0, "pivot_caches": 0,
              "chart_texts": 0, "doc_props": 0, "hyperlinks": 0, "shared_strings_blanked": 0}
@@ -100,7 +102,8 @@ def process(data: bytes, config: dict, password: str | None = None, preview_rows
             if act == "mask":
                 new = mask_value(spec["category"], orig)
             elif act == "pseudo":
-                new = pseudo.get(spec["prefix"], spec["category"], orig, cell.kind, f"{sheet.name}!{cell.ref}")
+                new = pseudo.get(spec["prefix"], spec["category"], orig, cell.kind,
+                                 f"{pseudo.current_file + ' ' if pseudo.current_file else ''}{sheet.name}!{cell.ref}")
             elif act == "partial":
                 new, n = mask_in_text(orig)
                 if not n:
