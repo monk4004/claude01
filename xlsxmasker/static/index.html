@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>엑셀 개인정보 가리기</title>
+<title>개인정보 가리기 · 엑셀·한글</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡</text></svg>">
 <style>
   :root {
@@ -13,6 +13,9 @@
     --violet: #7c5cff; --violet-w: #f1edff;
     --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
   }
+  /* 문서 종류마다 색을 달리해 지금 어느 쪽에서 작업 중인지 바로 알 수 있게 (엑셀=초록, 한글=파랑) */
+  body.doc-xlsx { --accent: #1a8f4c; --accent-d: #12703a; --accent-w: #e6f5ec; }
+  body.doc-hwpx { --accent: #2f6fed; --accent-d: #1d54c4; --accent-w: #e8f0ff; }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; }
@@ -24,6 +27,13 @@
   .bar { max-width: 1240px; margin: 0 auto; padding: 0 28px; height: 60px; display: flex; align-items: center; gap: 16px; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
   .logo i { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; color: #fff; font-style: normal; font-size: 15px; }
+  .doctabs { display: flex; gap: 6px; margin-left: 8px; }
+  .doctab { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 6px 14px 6px 8px; display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--sub); text-align: left; line-height: 1.2; }
+  .doctab small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+  .doctab .dico { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px; background: #c3c9d2; }
+  .doctab.on { color: var(--text); border-color: var(--accent); background: var(--accent-w); box-shadow: 0 0 0 1px var(--accent) inset; }
+  #doc-xlsx.on .dico { background: #1a8f4c; }
+  #doc-hwpx.on .dico { background: #2f6fed; }
   .pill { font-size: 12px; color: var(--green); background: var(--green-w); padding: 4px 10px; border-radius: 999px; }
   .seg { margin-left: auto; display: flex; background: var(--line2); border-radius: 10px; padding: 3px; }
   .seg button { border: 0; background: none; padding: 7px 16px; border-radius: 8px; font-size: 14px; color: var(--sub); cursor: pointer; }
@@ -33,6 +43,7 @@
   .steps { max-width: 1240px; margin: 0 auto; padding: 0 28px 14px; display: flex; gap: 8px; }
   .step { flex: 1; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; color: var(--muted); background: var(--line2); border: 0; text-align: left; cursor: default; font-size: 14px; }
   .step b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #fff; font-size: 12px; flex: none; }
+  .step em { font-style: normal; }
   .step small { display: block; font-size: 12px; color: inherit; opacity: .8; }
   .step.on { background: var(--accent-w); color: var(--accent-d); font-weight: 600; }
   .step.on b { background: var(--accent); color: #fff; }
@@ -174,6 +185,27 @@
   .slot b { display: block; }
   .slot .fname { font-size: 13px; color: var(--sub); margin-top: 4px; word-break: break-all; }
 
+  /* 한글 문서 화면 */
+  .hwpnote { margin-top: 16px; border-radius: 12px; background: var(--amber-w); color: #7a4b00; padding: 12px 16px; font-size: 13px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 0 10px; }
+  .addterm { display: flex; gap: 6px; align-items: center; background: var(--line2); border-radius: 10px; padding: 5px 6px 5px 10px; }
+  .addterm input { width: 200px; }
+  .places { display: flex; gap: 4px; flex-wrap: wrap; max-width: 240px; }
+  .place { font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--line2); color: var(--sub); white-space: nowrap; }
+  .place.more { background: none; color: var(--muted); }
+  .ctx { font-size: 12px; color: var(--muted); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctx mark { background: #fff1b8; color: var(--text); padding: 0 2px; border-radius: 3px; }
+  td.val { font-weight: 600; white-space: nowrap; }
+  td.chk { width: 36px; }
+  .src { font-size: 11px; color: var(--muted); font-weight: 400; }
+  tr.off td.val, tr.off .ctx, tr.off .ex, tr.off .places { opacity: .45; }
+  .cmp mark { background: var(--red-w); color: var(--red); text-decoration: line-through; padding: 0 1px; border-radius: 3px; }
+  .cmp ins { background: var(--green-w); color: #0b7a3b; text-decoration: none; font-weight: 700; padding: 0 2px; border-radius: 3px; }
+  .cmp td.para { white-space: normal; max-width: 420px; line-height: 1.6; }
+  .optcount { font-size: 11px; font-weight: 600; color: var(--sub); background: var(--line2); padding: 1px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
+  .optcount.has { color: var(--red); background: var(--red-w); }
+  .warnbox { margin-top: 12px; border-radius: 12px; background: var(--amber-w); color: #7a4b00; padding: 12px 16px; font-size: 13px; }
+
   .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   dialog { border: 0; border-radius: var(--radius); padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,.2); min-width: 340px; }
@@ -186,10 +218,14 @@
   }
 </style>
 </head>
-<body>
+<body class="doc-xlsx">
 <header>
   <div class="bar">
-    <div class="logo"><i>🛡</i>엑셀 개인정보 가리기</div>
+    <div class="logo"><i>🛡</i>개인정보 가리기</div>
+    <div class="doctabs" role="tablist" aria-label="문서 종류">
+      <button id="doc-xlsx" class="doctab on" onclick="showDoc('xlsx')" title="엑셀 파일"><span class="dico">X</span><span>엑셀<small>xlsx · xlsm</small></span></button>
+      <button id="doc-hwpx" class="doctab" onclick="showDoc('hwpx')" title="한글 문서"><span class="dico">한</span><span>한글<small>hwpx</small></span></button>
+    </div>
     <span class="pill">🔒 파일은 이 PC 밖으로 나가지 않아요</span>
     <div class="seg">
       <button id="mode-mask" class="on" onclick="showMode('mask')">개인정보 가리기</button>
@@ -197,10 +233,10 @@
     </div>
   </div>
   <nav class="steps" id="steps">
-    <button class="step on" data-step="1"><b>1</b><span>파일 선택<small>xlsx 올리기</small></span></button>
-    <button class="step" data-step="2"><b>2</b><span>가릴 열 고르기<small>시트별로 확인</small></span></button>
-    <button class="step" data-step="3"><b>3</b><span>숨은 정보 정리<small>메모·속성·피벗 등</small></span></button>
-    <button class="step" data-step="4"><b>4</b><span>확인하고 저장<small>미리보기·재검사</small></span></button>
+    <button class="step on" data-step="1"><b>1</b><span><em>파일 선택</em><small>xlsx 올리기</small></span></button>
+    <button class="step" data-step="2"><b>2</b><span><em>가릴 열 고르기</em><small>시트별로 확인</small></span></button>
+    <button class="step" data-step="3"><b>3</b><span><em>숨은 정보 정리</em><small>메모·속성·피벗 등</small></span></button>
+    <button class="step" data-step="4"><b>4</b><span><em>확인하고 저장</em><small>미리보기·재검사</small></span></button>
   </nav>
 </header>
 
@@ -216,6 +252,7 @@
       <div class="ico">📄</div>
       <strong>여기로 파일을 끌어다 놓거나, 눌러서 선택</strong>
       <span class="muted">.xlsx · .xlsm, 최대 50MB · 암호 걸린 파일도 열 수 있어요</span>
+      <span class="muted" style="display:block;margin-top:6px">한글 문서는 위쪽 <b>[한글]</b> 탭에서 처리해요.</span>
     </div>
     <input type="file" id="file" accept=".xlsx,.xlsm" class="hidden">
     <div id="upload-msg"></div>
@@ -348,6 +385,153 @@
   </div>
 </section>
 
+
+<!-- ═════════════ 한글(HWPX) ═════════════ -->
+<!-- ───── 한글 1단계 ───── -->
+<section id="h1" class="hidden">
+  <div class="card">
+    <h2>개인정보를 가릴 한글 문서를 올려 주세요</h2>
+    <p class="lead">본문뿐 아니라 표, 머리말·꼬리말, 각주, 메모, 숨은 설명까지 모두 검사해서 개인정보를 찾아 드립니다. 서식은 그대로 두고 글자만 바꿔요. 원본 파일은 바뀌지 않아요.</p>
+    <div class="drop" id="hdrop">
+      <div class="ico">📝</div>
+      <strong>여기로 한글 파일(.hwpx)을 끌어다 놓거나, 눌러서 선택</strong>
+      <span class="muted">.hwpx, 최대 50MB</span>
+    </div>
+    <input type="file" id="hfile" accept=".hwpx,.hwp" class="hidden">
+    <div id="hupload-msg"></div>
+    <div class="hwpnote">💡 <b>.hwp 파일인가요?</b> 한글에서 파일을 열고 <b>[파일 → 다른 이름으로 저장하기]</b>에서 파일 형식을 <b>‘한글 표준 문서 (*.hwpx)’</b>로 바꿔 저장한 뒤 그 파일을 올려 주세요.
+      hwpx는 서식을 그대로 지키면서 글자만 바꿀 수 있는 형식이라, 이 프로그램은 hwpx만 다룹니다.</div>
+    <div class="flow">
+      <div><b>1. 파일 선택</b><p>한글 문서를 올리면 바로 검사합니다.</p></div>
+      <div><b>2. 찾은 개인정보 확인</b><p>찾은 이름·번호를 항목별로 모아 보여 드려요. 빠진 것은 직접 추가해요.</p></div>
+      <div><b>3. 숨은 정보 정리</b><p>메모, 문서 정보의 이름, 미리보기 그림처럼 안 보이는 곳도 정리해요.</p></div>
+      <div><b>4. 확인하고 저장</b><p>바뀐 문장을 비교하고, 저장한 파일을 다시 검사해요.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───── 한글 2단계 ───── -->
+<section id="h2" class="hidden">
+  <div class="card">
+    <div class="row" style="align-items:flex-start">
+      <div class="grow">
+        <h2>찾은 개인정보를 확인하세요</h2>
+        <p class="lead" style="margin-bottom:12px">같은 값이 문서 여러 곳에 있으면 한 줄로 묶어 한꺼번에 가려요. 개인정보가 아닌 줄은 왼쪽 체크를 끄면 됩니다.</p>
+      </div>
+      <button class="linkbtn" onclick="toggleLegend('hlegend', this)">처리 방법 설명 보기 ▾</button>
+    </div>
+    <div class="legend hidden" id="hlegend" style="grid-template-columns:repeat(3,1fr)">
+      <div><b style="color:var(--accent-d)">마스킹</b>일부만 *로 가려요. 문장 모양은 그대로예요.<br><code>홍길동 씨가 → 홍*동 씨가</code></div>
+      <div><b style="color:var(--violet)">가명</b>번호 붙은 이름으로 바꿔요. 사람마다 구분돼서 LLM에 맡기고 되돌리기 좋아요.<br><code>홍길동 씨가 → 성명001 씨가</code></div>
+      <div><b style="color:var(--red)">지우기</b>그 글자를 없애요. 되돌릴 수 없어요.<br><code>홍길동 씨가 → 씨가</code></div>
+    </div>
+    <div class="sumline" id="hsum"></div>
+    <div class="sheettabs" id="hcats"></div>
+    <div class="toolbar">
+      <span class="muted">보이는 줄 한꺼번에</span>
+      <select id="hbulk"><option value="mask">마스킹</option><option value="pseudo">가명</option><option value="clear">지우기</option></select>
+      <button class="btn ghost sm" onclick="hBulk()">바꾸기</button>
+      <span class="grow"></span>
+      <form class="addterm" onsubmit="hAddTerm(event)">
+        <span class="muted">빠진 것 추가</span>
+        <input type="text" id="hadd-v" placeholder="예: 박담당, 사번 A1234">
+        <select id="hadd-c"></select>
+        <button class="btn primary sm">찾아서 추가</button>
+      </form>
+    </div>
+    <div id="hadd-msg"></div>
+    <div class="tablebox" style="max-height:calc(100vh - 500px)"><table>
+      <thead><tr><th><input type="checkbox" id="hall" checked onchange="hCheckAll(this.checked)" title="보이는 줄 모두 켜기/끄기"></th><th>찾은 값</th><th>항목</th><th>나온 곳</th><th>문장 속 모습</th><th>처리 방법</th><th>결과 예시</th></tr></thead>
+      <tbody id="hrows"></tbody>
+    </table><div class="empty hidden" id="hempty">이 문서에서 개인정보를 찾지 못했어요. 빠진 것이 있으면 위의 ‘빠진 것 추가’로 넣어 주세요.</div></div>
+  </div>
+</section>
+
+<!-- ───── 한글 3단계 ───── -->
+<section id="h3" class="hidden">
+  <div class="card">
+    <h2>눈에 잘 안 띄는 곳의 개인정보도 정리할까요?</h2>
+    <p class="lead">본문을 가려도 아래 위치에는 원래 내용이 남아 있을 수 있어요. 모두 켜 두는 것을 권장합니다.</p>
+    <div class="opts">
+      <div class="opt on">
+        <div class="txt">
+          <h3>메모<span class="tag">권장: 삭제</span><span class="optcount" id="hc-memos"></span></h3>
+          <p>[입력 → 메모]로 단 글이에요. 화면 오른쪽 여백에 풍선으로 보이고, 메모 내용과 <b>메모를 단 사람 이름</b>이 파일에 남습니다.</p>
+          <div class="eg">예: 메모 <b>“보호자 이순자 010-7777-8888 통화”</b> · 작성자 <b>이감사</b></div>
+          <div class="radios">
+            <label><input type="radio" name="hopt-memos" value="delete" checked> 메모를 모두 지우기</label>
+            <label><input type="radio" name="hopt-memos" value="mask"> 메모는 남기고 개인정보·작성자만 가리기</label>
+          </div>
+        </div>
+      </div>
+      <div class="opt on">
+        <label class="switch"><input type="checkbox" id="hopt-doc_props" checked><span></span></label>
+        <div class="txt">
+          <h3>문서 정보의 이름<span class="optcount" id="hc-authors"></span></h3>
+          <p>한글의 <b>[파일 → 문서 정보]</b>에 보이는 지은이, 마지막으로 저장한 사람이에요. 문서 제목·설명에 들어간 개인정보도 함께 가려요.</p>
+          <div class="eg">예: 지은이 <s>홍길동</s> → <ins>(지움)</ins>, 제목 ‘<s>홍길동</s> 상담 기록’ → ‘<ins>홍*동</ins> 상담 기록’</div>
+        </div>
+      </div>
+      <div class="opt on">
+        <label class="switch"><input type="checkbox" id="hopt-preview" checked><span></span></label>
+        <div class="txt">
+          <h3>미리보기 그림·글자<span class="optcount" id="hc-preview"></span></h3>
+          <p>윈도 탐색기나 한글의 ‘불러오기’ 창에서 파일을 고르면 <b>첫 쪽 모습이 작게</b> 보여요. 이 미리보기는 파일 안에 그림과 글자로 따로 저장돼 있어서, 본문을 가려도 원래 내용이 보일 수 있어요.</p>
+          <div class="eg">예: 미리보기 그림 <s>홍길동 신청서 첫 쪽</s> → <ins>빈 그림</ins>, 미리보기 글자 <s>010-1234-5678</s> → <ins>010-****-56**</ins></div>
+          <div class="note">결과 파일을 한글에서 한 번 열어 저장하면 가린 내용으로 미리보기가 새로 만들어져요.</div>
+        </div>
+      </div>
+      <div class="opt on">
+        <label class="switch"><input type="checkbox" id="hopt-track_authors" checked><span></span></label>
+        <div class="txt">
+          <h3>변경 추적 작성자 이름<span class="optcount" id="hc-track"></span></h3>
+          <p><b>[검토 → 변경 내용 추적]</b>을 켜고 고친 문서에는 고친 사람 이름이 남아요. 지운 글자도 화면에만 안 보일 뿐 파일에 남는데, 이 글자는 따로 설정하지 않아도 항상 함께 가립니다.</p>
+          <div class="eg">예: 고친 사람 <s>김담당</s> → <ins>작성자1</ins></div>
+        </div>
+      </div>
+      <div class="opt on">
+        <label class="switch"><input type="checkbox" id="hopt-hyperlinks" checked><span></span></label>
+        <div class="txt">
+          <h3>링크 주소<span class="optcount" id="hc-links"></span></h3>
+          <p><b>[입력 → 하이퍼링크]</b>로 건 메일 주소·인터넷 주소는 화면의 글자와 따로 저장돼요. 글자를 가려도 링크를 누르면 원래 주소가 나타납니다.</p>
+          <div class="eg">예: 링크 <s>mailto:gildong@example.com</s> → <ins>mailto:gi*****@example.com</ins></div>
+        </div>
+      </div>
+    </div>
+    <div class="always">✔ <b>표 안, 머리말·꼬리말, 각주·미주, 글상자, 숨은 설명, 변경 추적으로 지운 글자</b>는 따로 설정하지 않아도 항상 함께 검사하고 가립니다.</div>
+    <div class="warnbox hidden" id="h-imgwarn"></div>
+  </div>
+</section>
+
+<!-- ───── 한글 4단계 ───── -->
+<section id="h4" class="hidden">
+  <div class="grid2">
+    <div class="card">
+      <h2>바뀌는 모습 미리보기</h2>
+      <p class="lead" style="margin-bottom:12px">개인정보가 들어 있던 문장을 원래 문장과 바뀐 문장으로 나란히 보여 드려요.</p>
+      <div id="hpreview"><div class="empty"><span class="spinner"></span> 만드는 중…</div></div>
+    </div>
+    <div>
+      <div class="card hidden" id="hresult"></div>
+      <div class="card" id="hsave-card">
+        <h2>저장하기</h2>
+        <div class="stat" id="hplan"></div>
+        <div id="hmap-pw-box" class="field hidden">
+          <label>되돌리기용 대응표 암호 <span class="tag" style="background:var(--violet-w);color:var(--violet)">필수</span></label>
+          <p class="muted" style="margin:0 0 6px">가린 값을 나중에 원래대로 되돌릴 때 쓰는 대응표 파일에 걸 암호예요. 대응표에는 원래 값이 들어 있어서 암호가 꼭 필요해요. <b>잃어버리면 되돌릴 수 없어요.</b></p>
+          <div class="row">
+            <input type="password" id="hmap-pw" placeholder="암호" autocomplete="new-password">
+            <input type="password" id="hmap-pw2" placeholder="암호 한 번 더" autocomplete="new-password">
+          </div>
+        </div>
+        <p class="muted" style="margin:14px 0 0">🔒 결과 파일에 열기 암호를 걸려면, 받은 파일을 한글에서 열고 <b>[보안 → 문서 암호 설정]</b>으로 걸어 주세요.</p>
+        <div id="hprocess-msg"></div>
+        <button class="btn primary" id="hbtn-process" style="width:100%;justify-content:center;margin-top:16px" onclick="hProcess()">개인정보 가리고 저장하기</button>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ───── 복원 ───── -->
 <section id="restore" class="hidden">
   <div class="card">
@@ -355,23 +539,25 @@
     <p class="lead">가린 파일을 LLM이나 다른 사람이 고쳐서 돌려받았어도, 저장할 때 함께 받은 대응표로 원래 값을 되돌릴 수 있어요.</p>
     <div class="howto">
       <div><span class="num">1</span><b>가려서 저장하면</b><p>파일이 두 개 만들어져요.</p>
-        <span class="file">📄 명단_가림.xlsx</span> <span class="muted">홍*동, 010-****-56**, 성명001</span><br>
-        <span class="file">🔑 명단_대응표.xlsx</span> <span class="muted">어느 칸이 원래 무엇이었는지 (암호 걸림)</span></div>
+        <span class="file r-ex-masked">📄 명단_가림.xlsx</span> <span class="muted">홍*동, 010-****-56**, 성명001</span><br>
+        <span class="file">🔑 <span class="r-ex-stem">명단</span>_대응표.xlsx</span> <span class="muted">무엇이 원래 무엇이었는지 기록 (암호 걸림)</span></div>
       <div><span class="num">2</span><b>대응표는 따로 보관</b><p>가린 파일만 다른 사람에게 보내고, 대응표와 암호는 내 PC에 따로 보관하세요. 둘이 함께 있으면 누구나 원래 값을 볼 수 있어요.</p></div>
       <div><span class="num">3</span><b>여기에 둘 다 올리면</b><p>가린 파일(또는 고쳐서 돌려받은 파일)과 대응표, 암호를 넣으면 원래 값으로 바뀐 파일을 받아요.</p>
-        <span class="file">📄 명단_가림_복원.xlsx</span></div>
+        <span class="file r-ex-restored">📄 명단_가림_복원.xlsx</span></div>
     </div>
-    <div class="msg ok" style="margin:0 0 14px">✔ 열을 옮기거나 추가하고, 수식·매크로를 넣어도 되돌릴 수 있어요. 가명(성명001)은 문장이나 수식 안에 들어가도 찾아요.<br>
+    <div class="msg ok" style="margin:0 0 14px" id="r-note-x">✔ 열을 옮기거나 추가하고, 수식·매크로를 넣어도 되돌릴 수 있어요. 가명(성명001)은 문장이나 수식 안에 들어가도 찾아요.<br>
       ⚠ 행 순서를 바꾼 경우, 같은 모양으로 가려진 값(예: 나이 ‘30대’)이나 비운 칸은 누구 것인지 알 수 없어 그대로 남을 수 있어요.</div>
+    <div class="msg ok hidden" style="margin:0 0 14px" id="r-note-h">✔ 문장을 고치거나 문단·표를 옮겨도 가명(성명001)은 찾아서 되돌려요.<br>
+      ⚠ 마스킹(홍*동)은 같은 모양이 여럿이면 문서에 나온 순서대로 맞춰요. 지운 글자와 지운 메모는 되돌릴 수 없어요.</div>
     <div class="slots">
-      <div class="slot" id="slot-file"><b>① 가린 파일 (고친 파일도 가능)</b><span class="muted">예: 명단_가림.xlsx</span><div class="fname" id="slot-file-name">눌러서 선택 또는 끌어다 놓기</div></div>
-      <div class="slot" id="slot-map"><b>② 대응표</b><span class="muted">예: 명단_대응표.xlsx</span><div class="fname" id="slot-map-name">눌러서 선택 또는 끌어다 놓기</div></div>
+      <div class="slot" id="slot-file"><b>① 가린 파일 (고친 파일도 가능)</b><span class="muted">예: <span class="r-ex-masked-t">명단_가림.xlsx</span></span><div class="fname" id="slot-file-name">눌러서 선택 또는 끌어다 놓기</div></div>
+      <div class="slot" id="slot-map"><b>② 대응표</b><span class="muted">예: <span class="r-ex-stem">명단</span>_대응표.xlsx</span><div class="fname" id="slot-map-name">눌러서 선택 또는 끌어다 놓기</div></div>
     </div>
     <input type="file" id="r-file" accept=".xlsx,.xlsm" class="hidden">
     <input type="file" id="r-map" accept=".xlsx" class="hidden">
     <div class="row" style="margin-top:16px">
       <div class="field" style="margin:0"><label>③ 대응표 암호</label><input type="password" id="r-map-pw" placeholder="저장할 때 정한 암호"></div>
-      <div class="field" style="margin:0"><label style="font-weight:400">파일 열기 암호 <span class="muted">(걸어 둔 경우만)</span></label><input type="password" id="r-pw"></div>
+      <div class="field" style="margin:0" id="r-pw-box"><label style="font-weight:400">파일 열기 암호 <span class="muted">(걸어 둔 경우만)</span></label><input type="password" id="r-pw"></div>
       <span class="grow"></span>
       <button class="btn primary" onclick="doRestore()" style="align-self:flex-end">되돌린 파일 받기</button>
     </div>
@@ -384,10 +570,10 @@
 
 <footer id="footer" class="hidden">
   <div class="bar">
-    <button class="btn ghost" id="btn-back" onclick="go(step - 1)">← 이전</button>
+    <button class="btn ghost" id="btn-back" onclick="go(NAV[doc].step - 1)">← 이전</button>
     <span class="muted grow" id="foot-info" style="text-align:center"></span>
-    <button class="btn ghost hidden" id="btn-reset" onclick="resetAll()">새 파일로 다시</button>
-    <button class="btn primary" id="btn-next" onclick="go(step + 1)">다음 →</button>
+    <button class="btn ghost hidden" id="btn-reset" onclick="doc === 'xlsx' ? resetAll() : hReset()">새 파일로 다시</button>
+    <button class="btn primary" id="btn-next" onclick="go(NAV[doc].step + 1)">다음 →</button>
   </div>
 </footer>
 
@@ -411,8 +597,14 @@ const ACT_LABEL = Object.fromEntries(ACTIONS);
 const CONF = { high: ["확실", "b-high"], medium: ["확인 필요", "b-medium"] };
 const OPT_KEYS = ["doc_props", "formula_cache", "pivot", "charts", "hyperlinks"];
 let CATS = {};
-let visited = new Set([1]);
-let job = null, analysis = null, step = 1, activeSheet = null, pvSheet = null, pvData = null, processed = false;
+// 문서 종류(엑셀/한글)마다 따로 기억하는 단계
+const NAV = { xlsx: { step: 1, visited: new Set([1]) }, hwpx: { step: 1, visited: new Set([1]) } };
+const STEP_LABELS = {
+  xlsx: [["파일 선택", "xlsx 올리기"], ["가릴 열 고르기", "시트별로 확인"], ["숨은 정보 정리", "메모·속성·피벗 등"], ["확인하고 저장", "미리보기·재검사"]],
+  hwpx: [["파일 선택", "hwpx 올리기"], ["찾은 개인정보 확인", "항목별로 고르기"], ["숨은 정보 정리", "메모·문서 정보·미리보기"], ["확인하고 저장", "미리보기·재검사"]],
+};
+let doc = "xlsx", mode = "mask";
+let job = null, analysis = null, activeSheet = null, pvSheet = null, pvData = null, processed = false;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -434,39 +626,77 @@ try {
 beat();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
 window.addEventListener("pagehide", () => navigator.sendBeacon(`/api/bye?tab=${TAB}`));
-fetch("/api/meta").then((r) => r.json()).then((m) => { CATS = m.categories; });
+// 항목 순서를 서버 정의대로 (JSON은 이름순으로 정렬돼 오므로 순서 목록으로 다시 맞춤)
+fetch("/api/meta").then((r) => r.json()).then((m) => {
+  CATS = Object.fromEntries((m.category_order || Object.keys(m.categories)).map((k) => [k, m.categories[k]]));
+});
 
 /* ── 화면 전환 ── */
-function showMode(m) {
-  $("mode-mask").classList.toggle("on", m === "mask");
-  $("mode-restore").classList.toggle("on", m === "restore");
-  $("steps").classList.toggle("hidden", m !== "mask");
-  $("restore").classList.toggle("hidden", m !== "restore");
-  for (let i = 1; i <= 4; i++) $("s" + i).classList.toggle("hidden", m !== "mask" || i !== step);
-  $("footer").classList.toggle("hidden", m !== "mask" || step === 1);
+const hasJob = () => (doc === "xlsx" ? !!job : !!H.job);
+
+function showDoc(d) {
+  if (d === doc) return;
+  doc = d;
+  render();
+  $("main").scrollTop = 0;
+}
+
+function showMode(m) { mode = m; render(); }
+
+function render() {
+  const nav = NAV[doc];
+  document.body.className = "doc-" + doc;
+  $("doc-xlsx").classList.toggle("on", doc === "xlsx");
+  $("doc-hwpx").classList.toggle("on", doc === "hwpx");
+  $("mode-mask").classList.toggle("on", mode === "mask");
+  $("mode-restore").classList.toggle("on", mode === "restore");
+  $("steps").classList.toggle("hidden", mode !== "mask");
+  $("restore").classList.toggle("hidden", mode !== "restore");
+  for (let i = 1; i <= 4; i++) {
+    $("s" + i).classList.toggle("hidden", !(mode === "mask" && doc === "xlsx" && i === nav.step));
+    $("h" + i).classList.toggle("hidden", !(mode === "mask" && doc === "hwpx" && i === nav.step));
+  }
+  document.querySelectorAll(".step").forEach((el) => {
+    const i = +el.dataset.step;
+    const [t, sm] = STEP_LABELS[doc][i - 1];
+    el.querySelector("em").textContent = t;
+    el.querySelector("small").textContent = sm;
+    el.classList.toggle("on", i === nav.step);
+    el.classList.toggle("done", hasJob() && i !== nav.step && nav.visited.has(i));
+  });
+  $("footer").classList.toggle("hidden", mode !== "mask" || nav.step === 1);
+  $("btn-next").classList.toggle("hidden", nav.step === 4);
+  $("btn-reset").classList.toggle("hidden", nav.step !== 4);
+  $("btn-next").textContent = nav.step === 3 ? "확인하고 저장 →" : "다음 →";
+  // 되돌리기 화면의 예시 파일 이름
+  const ext = doc === "xlsx" ? ".xlsx" : ".hwpx", stem = doc === "xlsx" ? "명단" : "상담기록";
+  document.querySelectorAll(".r-ex-masked").forEach((e) => e.textContent = `📄 ${stem}_가림${ext}`);
+  document.querySelectorAll(".r-ex-masked-t").forEach((e) => e.textContent = `${stem}_가림${ext}`);
+  document.querySelectorAll(".r-ex-restored").forEach((e) => e.textContent = `📄 ${stem}_가림_복원${ext}`);
+  document.querySelectorAll(".r-ex-stem").forEach((e) => e.textContent = stem);
+  $("r-note-x").classList.toggle("hidden", doc !== "xlsx");
+  $("r-note-h").classList.toggle("hidden", doc !== "hwpx");
+  $("r-file").accept = doc === "xlsx" ? ".xlsx,.xlsm" : ".hwpx";
+  $("r-pw-box").classList.toggle("hidden", doc !== "xlsx");
+  updateFoot();
 }
 
 function go(n) {
-  if (n < 1 || n > 4 || (n > 1 && !job)) return;
-  step = n; visited.add(n);
-  for (let i = 1; i <= 4; i++) $("s" + i).classList.toggle("hidden", i !== n);
-  document.querySelectorAll(".step").forEach((el) => {
-    const i = +el.dataset.step;
-    el.classList.toggle("on", i === n);
-    el.classList.toggle("done", !!job && i !== n && visited.has(i));
-  });
-  $("footer").classList.toggle("hidden", n === 1);
-  $("btn-next").classList.toggle("hidden", n === 4);
-  $("btn-reset").classList.toggle("hidden", n !== 4);
-  $("btn-next").textContent = n === 3 ? "확인하고 저장 →" : "다음 →";
-  updateFoot();
+  const nav = NAV[doc];
+  if (n < 1 || n > 4 || (n > 1 && !hasJob())) return;
+  nav.step = n; nav.visited.add(n);
+  render();
   $("main").scrollTop = 0;
-  if (n === 4) enterSave();
+  if (n === 4) (doc === "xlsx" ? enterSave() : hEnterSave());
 }
-document.querySelectorAll(".step").forEach((el) => el.onclick = () => { const i = +el.dataset.step; if (job && (visited.has(i) || i === step + 1)) go(i); });
+document.querySelectorAll(".step").forEach((el) => el.onclick = () => {
+  const i = +el.dataset.step, nav = NAV[doc];
+  if (hasJob() && (nav.visited.has(i) || i === nav.step + 1)) go(i);
+});
 
 function updateFoot() {
-  if (!analysis) return;
+  if (doc === "hwpx") { hUpdateFoot(); return; }
+  if (!analysis) { $("foot-info").textContent = ""; return; }
   const cfg = buildConfig();
   const n = Object.keys(cfg.columns).length;
   const on = OPT_KEYS.filter((k) => cfg.options[k]).length + 1;
@@ -480,6 +710,7 @@ drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
 $("file").onchange = (e) => { if (e.target.files[0]) upload(e.target.files[0]); };
+const isHangul = (f) => /\.hwpx?$/i.test(f.name);
 
 function askPassword(msg) {
   return new Promise((resolve) => {
@@ -492,6 +723,7 @@ function askPassword(msg) {
 }
 
 async function upload(file, password) {
+  if (isHangul(file)) { doc = "hwpx"; render(); hUpload(file, "엑셀 쪽에 올린 한글 문서라 [한글] 탭으로 옮겼어요."); return; }
   $("upload-msg").innerHTML = '<div class="msg ok"><span class="spinner"></span> 파일을 검사하는 중이에요…</div>';
   const fd = new FormData();
   fd.append("file", file);
@@ -507,7 +739,7 @@ async function upload(file, password) {
   if (!r.ok) { $("upload-msg").innerHTML = `<div class="msg err">${esc(j.error)}</div>`; return; }
   $("upload-msg").innerHTML = "";
   job = j.job; analysis = j.analysis; analysis.name = j.filename + (j.encrypted ? " 🔒" : "");
-  processed = false; pvData = null; visited = new Set([1]);
+  processed = false; pvData = null; NAV.xlsx.visited = new Set([1]);
   $("save-card").classList.remove("hidden");
   $("result").classList.add("hidden");
   const first = analysis.sheets.find((s) => s.columns.some((c) => c.category)) || analysis.sheets[0];
@@ -603,9 +835,9 @@ function toggleAll(sheet, on) {
   if (e) e.classList.toggle("hidden", on);
 }
 
-function toggleLegend() {
-  const l = $("legend"); l.classList.toggle("hidden");
-  $("legend-btn").textContent = l.classList.contains("hidden") ? "처리 방법 설명 보기 ▾" : "처리 방법 설명 닫기 ▴";
+function toggleLegend(id = "legend", btn = $("legend-btn")) {
+  const l = $(id); l.classList.toggle("hidden");
+  btn.textContent = l.classList.contains("hidden") ? "처리 방법 설명 보기 ▾" : "처리 방법 설명 닫기 ▴";
 }
 
 async function changeHeader(sheet, value) {
@@ -776,10 +1008,270 @@ async function doRestore() {
   a.href = URL.createObjectURL(blob);
   const cd = r.headers.get("Content-Disposition") || "";
   const m2 = cd.match(/filename\*=UTF-8''([^;]+)/);
-  a.download = m2 ? decodeURIComponent(m2[1]) : f.name.replace(/(\.xls[xm])$/i, "_복원$1");
+  a.download = m2 ? decodeURIComponent(m2[1]) : f.name.replace(/(\.\w+)$/i, "_복원$1");
   a.click();
-  msg("ok", `✅ 셀 ${n}개를 원래 값으로 되돌린 파일을 내려받았어요.`);
+  msg("ok", doc === "hwpx" ? `✅ 문서 속 ${n}곳을 원래 값으로 되돌린 파일을 내려받았어요.` : `✅ 셀 ${n}개를 원래 값으로 되돌린 파일을 내려받았어요.`);
 }
+
+/* ═════════════ 한글(HWPX) ═════════════ */
+const H = { job: null, name: "", analysis: null, items: [], filter: "all", pv: null };
+const H_ACTIONS = [["mask", "마스킹"], ["pseudo", "가명"], ["clear", "지우기"]];
+const H_OPT_KEYS = ["doc_props", "preview", "track_authors", "hyperlinks"];
+const SRC_LABEL = { pattern: "모양으로 찾음", table: "표의 제목 칸으로 찾음", label: "‘성명:’ 같은 글로 찾음", user: "직접 추가", name: "" };
+const catName = (c) => CATS[c] || (c === "generic" ? "기타" : c);
+
+const hdrop = $("hdrop");
+hdrop.onclick = () => $("hfile").click();
+hdrop.ondragover = (e) => { e.preventDefault(); hdrop.classList.add("over"); };
+hdrop.ondragleave = () => hdrop.classList.remove("over");
+hdrop.ondrop = (e) => { e.preventDefault(); hdrop.classList.remove("over"); if (e.dataTransfer.files[0]) hUpload(e.dataTransfer.files[0]); };
+$("hfile").onchange = (e) => { if (e.target.files[0]) hUpload(e.target.files[0]); };
+
+async function hUpload(file, note) {
+  if (/\.xls[xm]$/i.test(file.name)) { doc = "xlsx"; render(); upload(file); return; }
+  const box = $("hupload-msg");
+  box.innerHTML = `<div class="msg ok"><span class="spinner"></span> ${note ? esc(note) + " " : ""}문서를 검사하는 중이에요…</div>`;
+  const fd = new FormData();
+  fd.append("file", file);
+  const r = await fetch("/api/upload", { method: "POST", body: fd });
+  const j = await r.json();
+  if (!r.ok) { box.innerHTML = `<div class="msg err">${esc(j.error)}</div>`; return; }
+  box.innerHTML = "";
+  if (H.job) fetch(`/api/job/${H.job}/close`, { method: "POST" });
+  H.job = j.job; H.name = j.filename; H.analysis = j.analysis; H.filter = "all"; H.pv = null;
+  H.items = j.analysis.items.map((it) => ({ ...it, on: true, action: "mask", prefix: "" }));
+  NAV.hwpx.visited = new Set([1]);
+  $("hresult").classList.add("hidden"); $("hsave-card").classList.remove("hidden");
+  hFillCats();
+  hRender();
+  hRenderOpts();
+  go(2);
+}
+
+function hFillCats() {
+  $("hadd-c").innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")
+    + '<option value="generic">기타</option>';
+}
+
+/* ── 2단계: 찾은 값 목록 ── */
+function hRender() {
+  const items = H.items;
+  const sm = H.analysis.summary;
+  const total = items.reduce((a, it) => a + it.count, 0);
+  const where = [sm.tables && `표 ${sm.tables}개`, sm.places.header && "머리말", sm.places.footer && "꼬리말",
+    (sm.places.footnote || sm.places.endnote) && "각주·미주", sm.memos && `메모 ${sm.memos}개`, sm.places.hidden_comment && "숨은 설명"].filter(Boolean);
+  $("hsum").innerHTML = `<span class="chip">📝 ${esc(H.name)}</span>
+    <span class="chip">문단 ${sm.paragraphs}개${where.length ? " · " + where.join(" · ") : ""}</span>
+    <span class="chip ${items.length ? "red" : ""}">개인정보 ${items.length}개 (문서 속 ${total}곳)</span>`;
+  // 항목 탭
+  const cats = {};
+  items.forEach((it) => { cats[it.category] = (cats[it.category] || 0) + 1; });
+  if (H.filter !== "all" && !cats[H.filter]) H.filter = "all";
+  const tab = (k, label, n) => `<button class="sheettab ${H.filter === k ? "on" : ""}" onclick="H.filter='${k}';hRender()">${esc(label)}<span class="n ${n ? "hot" : ""}">${n}</span></button>`;
+  $("hcats").innerHTML = tab("all", "전체", items.filter((i) => i.on).length) +
+    Object.keys(cats).map((c) => tab(c, catName(c), items.filter((i) => i.on && i.category === c).length)).join("");
+  const rows = items.map((it, i) => [it, i]).filter(([it]) => H.filter === "all" || it.category === H.filter);
+  $("hrows").innerHTML = rows.map(([it, i]) => hRow(it, i)).join("");
+  $("hempty").classList.toggle("hidden", rows.length > 0);
+  $("hall").checked = rows.length > 0 && rows.every(([it]) => it.on);
+  hUpdateFoot();
+}
+
+function hResult(it) {
+  if (it.action === "pseudo") return `<b style="color:var(--violet)">${esc(it.prefix || catName(it.category))}001…</b>`;
+  if (it.action === "clear") return '<span class="muted">(지움)</span>';
+  return `<b>${esc(it.masked)}</b>`;
+}
+
+function hRow(it, i) {
+  const places = it.places.slice(0, 2).map((p) => `<span class="place">${esc(p)}</span>`).join("")
+    + (it.places.length + it.more_places > 2 ? `<span class="place more">외 ${it.places.length + it.more_places - 2}곳</span>` : "");
+  const all = it.places.join("\n") + (it.more_places ? `\n…외 ${it.more_places}곳` : "");
+  const catSel = Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${k === it.category ? "selected" : ""}>${esc(v)}</option>`).join("")
+    + `<option value="generic" ${it.category === "generic" ? "selected" : ""}>기타</option>`;
+  return `<tr class="${it.on ? "" : "off"}">
+    <td class="chk"><input type="checkbox" ${it.on ? "checked" : ""} onchange="hSet(${i}, 'on', this.checked)" title="가리기 켜기/끄기"></td>
+    <td class="val">${esc(it.value)}<div class="src">${esc(SRC_LABEL[it.source] || "")}</div></td>
+    <td><select class="cat" onchange="hCat(${i}, this.value)">${catSel}</select></td>
+    <td><div class="places" title="${esc(all)}">${places}</div><div class="src">${it.count}곳</div></td>
+    <td><div class="ctx" title="${esc(it.context[0] + it.value + it.context[1])}">…${esc(it.context[0])}<mark>${esc(it.value)}</mark>${esc(it.context[1])}…</div></td>
+    <td><select class="act" data-v="${it.action}" onchange="hSet(${i}, 'action', this.value)">
+      ${H_ACTIONS.map(([v, l]) => `<option value="${v}" ${v === it.action ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <input type="text" class="${it.action === "pseudo" ? "" : "hidden"}" value="${esc(it.prefix)}" placeholder="${esc(catName(it.category))}" style="width:80px;margin-left:4px" title="가명 앞부분" onchange="hSet(${i}, 'prefix', this.value.trim())"></td>
+    <td class="ex">${hResult(it)}</td>
+  </tr>`;
+}
+
+function hSet(i, k, v) { H.items[i][k] = v; H.pv = null; hRender(); }
+
+async function hCat(i, cat) {
+  const it = H.items[i];
+  it.category = cat; H.pv = null;
+  const r = await post(`/api/job/${H.job}/find`, { value: it.value, category: cat });
+  if (r.ok) it.masked = (await r.json()).item.masked;
+  hRender();
+}
+
+function hCheckAll(on) {
+  H.items.forEach((it) => { if (H.filter === "all" || it.category === H.filter) it.on = on; });
+  H.pv = null; hRender();
+}
+
+function hBulk() {
+  const a = $("hbulk").value;
+  H.items.forEach((it) => { if (H.filter === "all" || it.category === H.filter) it.action = a; });
+  H.pv = null; hRender();
+}
+
+async function hAddTerm(e) {
+  e.preventDefault();
+  const value = $("hadd-v").value.trim(), category = $("hadd-c").value;
+  const msg = (cls, t) => { $("hadd-msg").innerHTML = t ? `<div class="msg ${cls}" style="margin:0 0 10px">${t}</div>` : ""; };
+  if (!value) return msg("err", "찾을 글자를 입력해 주세요.");
+  if (H.items.some((it) => it.value === value)) return msg("warn", `‘${esc(value)}’은(는) 이미 목록에 있어요.`);
+  const r = await post(`/api/job/${H.job}/find`, { value, category });
+  const j = await r.json();
+  if (!r.ok) return msg("err", esc(j.error));
+  H.items.unshift({ ...j.item, on: true, action: "mask", prefix: "" });
+  H.filter = "all"; H.pv = null; $("hadd-v").value = "";
+  msg("ok", `✔ ‘${esc(value)}’을(를) 문서에서 ${j.item.count}곳 찾아 목록 맨 위에 추가했어요.`);
+  hRender();
+}
+
+function hConfig() {
+  const items = H.items.filter((it) => it.on).map((it) => ({ category: it.category, value: it.value, action: it.action, prefix: it.prefix }));
+  const options = { memos: document.querySelector('input[name="hopt-memos"]:checked').value };
+  for (const k of H_OPT_KEYS) options[k] = $("hopt-" + k).checked;
+  return { items, options };
+}
+
+function hUpdateFoot() {
+  if (!H.analysis) { $("foot-info").textContent = ""; return; }
+  const cfg = hConfig();
+  const on = H_OPT_KEYS.filter((k) => cfg.options[k]).length + 1;
+  $("foot-info").textContent = `${H.name}  ·  가릴 개인정보 ${cfg.items.length}개  ·  숨은 정보 ${on}/5 정리`;
+}
+
+/* ── 3단계: 숨은 정보 ── */
+function hRenderOpts() {
+  const sm = H.analysis.summary;
+  const set = (id, n, text) => { const el = $(id); el.textContent = text; el.classList.toggle("has", !!n); };
+  set("hc-memos", sm.memos, sm.memos ? `이 문서에 ${sm.memos}개` : "이 문서엔 없음");
+  set("hc-authors", sm.authors.length, sm.authors.length ? `이 문서: ${sm.authors.join(", ")}` : "이 문서엔 없음");
+  const pv = sm.preview_image || sm.preview_text;
+  set("hc-preview", pv, pv ? "이 문서에 있음" : "이 문서엔 없음");
+  set("hc-track", sm.track_authors || sm.track_changes, sm.track_authors ? `고친 사람 ${sm.track_authors}명` : sm.track_changes ? "변경 기록 있음" : "이 문서엔 없음");
+  set("hc-links", sm.hyperlinks, sm.hyperlinks ? `이 문서에 ${sm.hyperlinks}개` : "이 문서엔 없음");
+  const warn = [];
+  if (sm.images) warn.push(`<b>그림 ${sm.images}개</b> 속 글자는 검사할 수 없어요. 신분증·통장 사본 같은 그림이 있다면 한글에서 직접 지워 주세요.`);
+  if (sm.oles) warn.push(`문서 안에 넣은 <b>개체 ${sm.oles}개</b>(엑셀 표 등)는 검사하지 못해요. 필요하면 한글에서 지우거나 엑셀 탭에서 따로 가려 주세요.`);
+  $("h-imgwarn").innerHTML = warn.map((w) => "⚠ " + w).join("<br>");
+  $("h-imgwarn").classList.toggle("hidden", !warn.length);
+}
+document.querySelectorAll("#h3 .opt input").forEach((inp) => inp.addEventListener("change", () => {
+  if (inp.type === "checkbox") inp.closest(".opt").classList.toggle("on", inp.checked);
+  H.pv = null; hUpdateFoot();
+}));
+
+/* ── 4단계: 미리보기와 저장 ── */
+function hEnterSave() {
+  const cfg = hConfig();
+  const cnt = (a) => cfg.items.filter((x) => x.action === a).length;
+  $("hplan").innerHTML = `
+    <div><b>${cnt("mask")}</b><span>마스킹할 값</span></div>
+    <div><b style="color:var(--violet)">${cnt("pseudo")}</b><span>가명으로 바꿀 값</span></div>
+    <div><b style="color:var(--red)">${cnt("clear")}</b><span>지울 값</span></div>`;
+  $("hmap-pw-box").classList.toggle("hidden", !cfg.items.some((x) => x.action !== "clear"));
+  if (!H.pv) hLoadPreview(cfg); else hRenderPreview();
+}
+
+async function hLoadPreview(cfg) {
+  $("hpreview").innerHTML = '<div class="empty"><span class="spinner"></span> 미리보기를 만드는 중…</div>';
+  const r = await post(`/api/job/${H.job}/preview`, { config: cfg });
+  const j = await r.json();
+  if (!r.ok) { $("hpreview").innerHTML = `<div class="msg err">${esc(j.error || "미리보기를 만들지 못했어요")}</div>`; return; }
+  H.pv = j.paras;
+  hRenderPreview();
+}
+
+function marked(text, spans, tag) {
+  let out = "", p = 0;
+  for (const [s, e] of spans) { out += esc(text.slice(p, s)) + `<${tag}>${esc(text.slice(s, e)) || "　"}</${tag}>`; p = e; }
+  return (out + esc(text.slice(p))).replace(/\n/g, " ⏎ ");
+}
+
+function hRenderPreview() {
+  if (!H.pv.length) { $("hpreview").innerHTML = '<div class="empty">바뀌는 문장이 없어요. 2단계에서 가릴 값을 골라 주세요.</div>'; return; }
+  $("hpreview").innerHTML = `<div class="tablebox" style="max-height:calc(100vh - 330px)"><table class="cmp">
+    <thead><tr><th>위치</th><th>원래 문장</th><th>바뀐 문장</th></tr></thead>
+    <tbody>${H.pv.map((p) => `<tr><td><span class="place">${esc(p.where)}</span></td>
+      <td class="para">${marked(p.before, p.spans, "mark")}</td><td class="para">${marked(p.after, p.after_spans, "ins")}</td></tr>`).join("")}</tbody>
+  </table></div>${H.pv.length >= 60 ? '<p class="muted">앞쪽 60개 문단만 보여 드려요.</p>' : ""}`;
+}
+
+async function hProcess() {
+  const body = { config: hConfig() };
+  const err = (m) => { $("hprocess-msg").innerHTML = `<div class="msg err">${m}</div>`; };
+  $("hprocess-msg").innerHTML = "";
+  if (!body.config.items.length && !confirm("가릴 값이 없습니다. 숨은 정보만 정리해서 저장할까요?")) return;
+  if (!$("hmap-pw-box").classList.contains("hidden")) {
+    if (!$("hmap-pw").value) return err("되돌리기용 대응표 암호를 입력해 주세요.");
+    if ($("hmap-pw").value !== $("hmap-pw2").value) return err("두 번 입력한 대응표 암호가 서로 달라요.");
+    body.map_password = $("hmap-pw").value;
+  }
+  const btn = $("hbtn-process");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> 가리고, 저장한 파일을 다시 검사하는 중…';
+  try {
+    const r = await post(`/api/job/${H.job}/process`, body);
+    const j = await r.json();
+    if (!r.ok) return err(esc(j.error));
+    hRenderResult(j);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "개인정보 가리고 저장하기";
+  }
+}
+
+function hRenderResult(j) {
+  const s = j.stats, v = j.verify;
+  const extra = [s.memos && `메모 ${s.memos}개`, s.doc_props && `문서 정보 ${s.doc_props}곳`, s.preview && "미리보기",
+    s.track_authors && `변경 추적 작성자 ${s.track_authors}명`, s.hyperlinks && `링크 ${s.hyperlinks}개`].filter(Boolean).join(", ");
+  let html = `<div class="result-hero"><div class="big">${v.count === 0 ? "✅" : "⚠️"}</div>
+    <h2>${v.count === 0 ? "다 가렸어요" : "확인이 필요한 값이 남았어요"}</h2>
+    <p class="muted" style="margin:0">문서 속 ${s.texts}곳을 바꿨어요.${extra ? "<br>숨은 정보: " + extra + " 정리" : ""}</p></div>`;
+  if (v.count === 0) {
+    html += '<div class="msg ok">저장한 결과 파일을 처음부터 다시 검사했고, 남은 개인정보를 찾지 못했어요.</div>';
+  } else {
+    html += `<div class="msg warn">결과 파일에 개인정보로 의심되는 값이 ${v.count}건${v.truncated ? " 이상" : ""} 남아 있어요. 2단계에서 체크를 켜거나 ‘빠진 것 추가’로 넣은 뒤 다시 저장하세요.</div>
+      <div class="tablebox" style="margin-top:10px;max-height:220px;min-height:0"><table><thead><tr><th>위치</th><th>항목</th><th>값</th></tr></thead><tbody>
+      ${v.findings.slice(0, 100).map((f) => `<tr><td>${esc(f.where)}</td><td>${esc(f.label)}</td><td>${esc(f.preview)}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+  html += `<div class="downloads">
+    <a class="btn primary" href="/api/job/${H.job}/download/result">📝 결과 문서 받기</a>
+    ${j.has_mapping ? `<a class="btn soft" href="/api/job/${H.job}/download/mapping" style="background:var(--violet-w);color:var(--violet)">🔑 되돌리기용 대응표 받기</a>` : ""}
+  </div>`;
+  if (j.has_mapping) html += `<div class="next"><b>🔑 나중에 원래 값으로 되돌리려면</b> <span>(가명 ${j.pseudonyms}개, 마스킹 ${j.masked}곳 기록)</span><ol>
+      <li>결과 문서와 대응표를 <b>둘 다</b> 받아 두세요. 다른 사람에게는 결과 문서만 보내세요.</li>
+      <li>대응표와 암호는 함께 두지 말고 따로 보관하세요.</li>
+      <li>LLM이나 다른 사람이 문서를 고쳐도 괜찮아요. 고친 문서와 대응표를 위쪽의 <a href="#" onclick="showMode('restore');return false">되돌리기</a>에 넣으면 원래 값으로 바뀐 문서를 받아요.</li></ol></div>`;
+  html += `<p style="text-align:center;margin:14px 0 0"><button class="linkbtn" onclick="$('hsave-card').classList.remove('hidden');this.remove()">설정을 바꿔 다시 저장하기</button></p>`;
+  $("hresult").innerHTML = html;
+  $("hresult").classList.remove("hidden");
+  $("hsave-card").classList.add("hidden");
+  $("main").scrollTop = 0;
+}
+
+function hReset() {
+  if (H.job) fetch(`/api/job/${H.job}/close`, { method: "POST" });
+  Object.assign(H, { job: null, name: "", analysis: null, items: [], filter: "all", pv: null });
+  $("hfile").value = ""; $("hmap-pw").value = ""; $("hmap-pw2").value = ""; $("hadd-msg").innerHTML = "";
+  $("hresult").classList.add("hidden"); $("hsave-card").classList.remove("hidden"); $("hprocess-msg").innerHTML = "";
+  go(1);
+}
+
+render();
 </script>
 </body>
 </html>
