@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .detect import analyze
 from .engine import process
+from .names import out_path
 from .patterns import CATEGORIES
 from .pseudo import load_mapping, restore
 from .verify import verify
@@ -36,7 +37,7 @@ def _auto_config(data: bytes, password: str | None, pseudo: bool) -> tuple[dict,
 
 
 def out_name(src: Path, suffix: str) -> Path:
-    return src.with_name(f"{src.stem}_{suffix}.xlsx")
+    return out_path(src, suffix)
 
 
 def cmd_analyze(a) -> int:

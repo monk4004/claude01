@@ -34,3 +34,16 @@ pip install -r requirements-dev.txt
 python -m pytest tests
 ```
 LibreOffice가 설치되어 있으면 결과 파일을 실제로 열어 보는 테스트도 함께 실행됩니다.
+
+### Windows 실행 파일 (exe)
+GitHub에 올리면 **Actions → Windows build**가 Windows 서버에서 테스트, exe 빌드, 실제 실행 점검까지 하고
+`XlsxMasker-windows` 아티팩트로 `XlsxMasker.exe`를 올립니다. `v1.0.0`처럼 `v`로 시작하는 태그를 올리면 릴리스에도 붙습니다.
+
+직접 빌드하려면 (Windows에서 빌드해야 Windows용 exe가 나옵니다):
+```bash
+pip install -r requirements-dev.txt pyinstaller
+pyinstaller --noconfirm --clean packaging/xlsxmasker.spec   # → dist/XlsxMasker.exe
+python packaging/smoke_test.py dist/XlsxMasker.exe          # 실행 점검
+```
+exe를 더블클릭하면 웹 화면이 열리고, 명령줄 기능도 `XlsxMasker.exe mask 명단.xlsx`처럼 그대로 쓸 수 있습니다.
+맥에서 올린 파일처럼 한글 파일명이 자모로 분리되어 들어와도 결과 파일명은 Windows 방식(NFC)으로 맞춥니다.
