@@ -6,11 +6,13 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .xlsx_io import Package, Workbook, encrypt_xlsx
+from .xlsx_io import M, Package, Workbook, encrypt_xlsx, split_ref
 
 DIGIT_CATS = {"phone", "rrn", "card", "account", "license"}
 MAP_SHEET = "가명대응표"
 MAP_HEADERS = ["항목", "가명", "원래 값", "원래 형식", "처음 나온 위치"]
+MASK_SHEET = "마스킹대응표"
+MASK_HEADERS = ["시트", "열 제목", "원래 열", "행", "바뀐 값", "원래 값", "원래 형식", "처리"]
 
 
 def normalize(category: str, text: str) -> str:
@@ -32,9 +34,23 @@ class Entry:
 
 
 @dataclass
+class MaskEntry:
+    """마스킹·비우기·문장 속 가리기로 바뀐 셀 하나. 열 제목과 행으로 다시 찾는다."""
+    sheet: str
+    header: str
+    col: str
+    row: int
+    masked: str
+    original: str
+    kind: str
+    action: str
+
+
+@dataclass
 class Pseudonymizer:
-    """같은 접두어 안에서 같은 값은 항상 같은 가명."""
+    """같은 접두어 안에서 같은 값은 항상 같은 가명. 마스킹한 셀도 함께 기록."""
     entries: list[Entry] = field(default_factory=list)
+    masks: list[MaskEntry] = field(default_factory=list)
     _index: dict = field(default_factory=dict)
     _counter: dict = field(default_factory=dict)
 
@@ -48,6 +64,14 @@ class Pseudonymizer:
         self._index[key] = e
         self.entries.append(e)
         return e.pseudonym
+
+    def record_mask(self, sheet: str, header: str, col: str, row: int, masked: str, original: str,
+                    kind: str, action: str) -> None:
+        self.masks.append(MaskEntry(sheet, header, col, row, masked, original, kind, action))
+
+    @property
+    def has_any(self) -> bool:
+        return bool(self.entries or self.masks)
 
     def to_xlsx(self, password: str | None) -> bytes:
         from openpyxl import Workbook as OWB
@@ -64,15 +88,55 @@ class Pseudonymizer:
             ws.cell(ws.max_row, 3).number_format = "@"
         for col, width in zip("ABCDE", (12, 14, 36, 10, 24)):
             ws.column_dimensions[col].width = width
+        if self.masks:
+            ms = wb.create_sheet(MASK_SHEET)
+            ms.append(MASK_HEADERS)
+            for c in ms[1]:
+                c.font = Font(bold=True)
+            for m in self.masks:
+                ms.append([m.sheet, m.header, m.col, m.row, m.masked, m.original, m.kind, m.action])
+                for ci in (2, 5, 6):
+                    ms.cell(ms.max_row, ci).number_format = "@"
+            for col, width in zip("ABCDEFGH", (12, 16, 8, 6, 28, 36, 10, 10)):
+                ms.column_dimensions[col].width = width
         buf = io.BytesIO()
         wb.save(buf)
         data = buf.getvalue()
         return encrypt_xlsx(data, password) if password else data
 
 
-def load_mapping(data: bytes, password: str | None) -> dict[str, tuple[str, str]]:
-    """대응표 → {가명: (원래 값, 원래 형식)}"""
+class MapData(dict):
+    """{가명: (원래 값, 원래 형식)} + 마스킹 기록(masks)."""
+
+    def __init__(self, *a, masks: list[MaskEntry] | None = None, **kw):
+        super().__init__(*a, **kw)
+        self.masks = masks or []
+
+
+def _rows(sheet) -> dict[int, dict[int, str]]:
+    rows: dict[int, dict[int, str]] = {}
+    for c in sheet.cells:
+        rows.setdefault(c.row, {})[c.col] = c.text
+    return rows
+
+
+def load_mapping(data: bytes, password: str | None) -> MapData:
+    """대응표 → {가명: (원래 값, 원래 형식)}, .masks에 마스킹 기록"""
     wb = Workbook(Package(data, password))
+    masks = []
+    ms = next((s for s in wb.sheets if s.name == MASK_SHEET), None)
+    if ms is not None:
+        mrows = _rows(ms)
+        if [mrows.get(1, {}).get(i, "") for i in range(1, 9)] != MASK_HEADERS:
+            raise ValueError("마스킹 대응표 형식이 아닙니다.")
+        for r in sorted(mrows):
+            if r == 1:
+                continue
+            g = [mrows[r].get(i, "") for i in range(1, 9)]
+            try:
+                masks.append(MaskEntry(g[0], g[1], g[2], int(float(g[3])), g[4], g[5], g[6] or "str", g[7]))
+            except ValueError:
+                continue
     sheet = next((s for s in wb.sheets if s.name == MAP_SHEET), wb.sheets[0] if wb.sheets else None)
     if sheet is None:
         raise ValueError("대응표 시트를 찾을 수 없습니다.")
@@ -89,25 +153,136 @@ def load_mapping(data: bytes, password: str | None) -> dict[str, tuple[str, str]
         row = rows[r]
         if row.get(2):
             out[row[2]] = (row.get(3, ""), row.get(4, "str"))
-    return out
+    return MapData(out, masks=masks)
+
+
+def _pattern(mapping: dict) -> re.Pattern | None:
+    """가명이 문장 속에 섞여 있어도 찾되, '성명001'이 '성명0012'의 일부로 잡히지 않게."""
+    if not mapping:
+        return None
+    names = sorted(mapping, key=len, reverse=True)
+    return re.compile(r"(?<![0-9A-Za-z가-힣])(?:%s)(?![0-9])" % "|".join(map(re.escape, names)))
+
+
+_FORMULA_STR = re.compile(r'"((?:[^"]|"")*)"')
+
+
+def _set_typed(wb, sheet, cell, original: str, kind: str) -> None:
+    if kind == "num" and re.fullmatch(r"-?\d+(\.\d+)?", original):
+        wb.set_number(sheet, cell, original)
+    elif kind == "date" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", original):
+        serial = (datetime.strptime(original, "%Y-%m-%d") - datetime(1899, 12, 30)).days
+        wb.set_number(sheet, cell, str(serial))
+    else:
+        wb.set_text(sheet, cell, original)
+
+
+def _find_header_col(sheet, header: str, max_row: int = 30) -> int | None:
+    if not header.strip():
+        return None
+    for c in sheet.cells:
+        if c.row <= max_row and not c.has_formula and c.text.strip() == header.strip():
+            return c.col
+    return None
+
+
+def _restore_masks(wb, masks: list[MaskEntry]) -> int:
+    """마스킹 기록으로 되돌림.
+
+    1) 열 제목으로 지금 열 위치를 찾고(열이 옮겨져도 됨), 같은 행의 값이 기록된 '바뀐 값'과
+       같으면 되돌린다.
+    2) 행 순서가 바뀌어 1)에서 못 찾은 값은, 그 열에서 '바뀐 값'이 하나의 원래 값에만
+       대응할 때(예: 010-****-56**가 한 사람뿐) 같은 값을 찾아 되돌린다.
+    """
+    if not masks:
+        return 0
+    n = 0
+    by_sheet: dict[str, list[MaskEntry]] = {}
+    for m in masks:
+        by_sheet.setdefault(m.sheet, []).append(m)
+    for sheet in wb.sheets:
+        entries = by_sheet.get(sheet.name)
+        if not entries:
+            continue
+        cells = {(c.row, c.col): c for c in sheet.cells}
+        done: set[tuple[int, int]] = set()
+        groups: dict[tuple[str, str], list[MaskEntry]] = {}
+        for m in entries:
+            groups.setdefault((m.header, m.col), []).append(m)
+        for (header, col), group in groups.items():
+            ci = _find_header_col(sheet, header)
+            if ci is None:
+                try:
+                    _, ci = split_ref(f"{col}1")
+                except ValueError:
+                    continue
+            left = []
+            for m in group:
+                c = cells.get((m.row, ci))
+                if c is not None and not c.has_formula and (c.row, c.col) not in done and (
+                        c.text == m.masked or (m.masked == "" and c.kind == "empty")):
+                    _set_typed(wb, sheet, c, m.original, m.kind)
+                    done.add((c.row, c.col))
+                    n += 1
+                elif m.masked:
+                    left.append(m)
+            if not left:
+                continue
+            originals: dict[str, set[str]] = {}
+            for m in group:
+                if m.masked:
+                    originals.setdefault(m.masked, set()).add(m.original)
+            for masked in {m.masked for m in left}:
+                if len(originals[masked]) != 1:
+                    continue  # 같은 모양으로 가려진 값이 여럿이라 누구인지 알 수 없음
+                (orig,) = originals[masked]
+                kind = next(m.kind for m in left if m.masked == masked)
+                for c in sheet.cells:
+                    if c.col == ci and (c.row, c.col) not in done and not c.has_formula and c.text == masked:
+                        _set_typed(wb, sheet, c, orig, kind)
+                        done.add((c.row, c.col))
+                        n += 1
+    return n
 
 
 def restore(data: bytes, password: str | None, mapping: dict[str, tuple[str, str]]) -> tuple[bytes, int]:
-    """가명을 원래 값으로 되돌림. (결과, 되돌린 셀 수)"""
+    """가명을 원래 값으로 되돌림. (결과, 되돌린 셀 수)
+
+    위치가 아니라 가명 글자 자체로 찾으므로, 가명처리 후 다른 도구(LLM 등)가 열을
+    옮기거나 행을 정렬하거나 수식·VBA를 추가해도 되돌릴 수 있다.
+    - 셀 전체가 가명이면 원래 값과 형식(숫자·날짜)으로 되돌림
+    - 문장 속에 섞인 가명은 그 부분만 되돌림 (예: '성명001님 연락' → '홍길동님 연락')
+    - 수식은 지우지 않고, 수식 안의 문자열("성명001")만 되돌린 뒤 열 때 다시 계산
+    - 매크로(vbaProject.bin)는 그대로 보존 (매크로 코드 안의 글자는 바꾸지 않음)
+    """
     pkg = Package(data, password)
     wb = Workbook(pkg)
-    n = 0
+    pat = _pattern(mapping)
+    n = _restore_masks(wb, getattr(mapping, "masks", []))
+    if pat is None:
+        if n:
+            wb.force_recalc()
+        return pkg.save(), n
+    sub = lambda m: mapping[m.group(0)][0]  # noqa: E731
     for sheet in wb.sheets:
-        for cell in sheet.cells:
-            if cell.kind == "str" and cell.text in mapping:
-                original, kind = mapping[cell.text]
-                if kind == "num" and re.fullmatch(r"-?\d+(\.\d+)?", original):
-                    wb.set_number(sheet, cell, original)
-                elif kind == "date" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", original):
-                    serial = (datetime.strptime(original, "%Y-%m-%d") - datetime(1899, 12, 30)).days
-                    wb.set_number(sheet, cell, str(serial))
-                else:
-                    wb.set_text(sheet, cell, original)
+        for cell in list(sheet.cells):
+            if cell.has_formula:
+                f = cell.el.find(M + "f")
+                if f is not None and f.text and pat.search(f.text):
+                    new = _FORMULA_STR.sub(
+                        lambda m: '"' + pat.sub(lambda x: sub(x).replace('"', '""'), m.group(1)) + '"', f.text)
+                    if new != f.text:
+                        f.text = new
+                        pkg.touch(sheet.part)
+                        n += 1
+                continue
+            if cell.kind != "str":
+                continue
+            if cell.text in mapping:
+                _set_typed(wb, sheet, cell, *mapping[cell.text])
+                n += 1
+            elif pat.search(cell.text):
+                wb.set_text(sheet, cell, pat.sub(sub, cell.text))
                 n += 1
     if n:
         wb.force_recalc()

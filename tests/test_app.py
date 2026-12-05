@@ -56,7 +56,7 @@ def test_full_flow(client):
     assert rr.status_code == 200
     ws = openpyxl.load_workbook(io.BytesIO(rr.data))["명단"]
     assert ws["A4"].value == "홍길동"
-    assert ws["B4"].value == "010-****-5678"  # 마스킹한 열은 되돌릴 수 없음
+    assert ws["B4"].value == "010-1234-5678"  # 마스킹한 열도 대응표로 되돌림
 
 
 def test_rejects_foreign_host(client):

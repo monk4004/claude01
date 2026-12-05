@@ -19,7 +19,7 @@ from .names import out_path
 from .patterns import CATEGORIES
 from .pseudo import load_mapping, restore
 from .verify import verify
-from .xlsx_io import Package, Workbook
+from .xlsx_io import Package, Workbook, decrypt_if_needed, workbook_ext
 
 
 def _auto_config(data: bytes, password: str | None, pseudo: bool) -> tuple[dict, dict]:
@@ -36,8 +36,8 @@ def _auto_config(data: bytes, password: str | None, pseudo: bool) -> tuple[dict,
     return {"columns": cols}, report
 
 
-def out_name(src: Path, suffix: str) -> Path:
-    return out_path(src, suffix)
+def out_name(src: Path, suffix: str, ext: str = ".xlsx") -> Path:
+    return out_path(src, suffix, ext)
 
 
 def cmd_analyze(a) -> int:
@@ -65,14 +65,21 @@ def cmd_mask(a) -> int:
     if a.config:
         config = json.loads(Path(a.config).read_text(encoding="utf-8"))
     result = process(data, config, a.password)
-    out = Path(a.out) if a.out else out_name(src, "가림")
+    ext = workbook_ext(decrypt_if_needed(data, a.password)[0])
+    out = Path(a.out) if a.out else out_name(src, "가림", ext)
     out.write_bytes(result.output)
     print(f"저장: {out}  (바꾼 셀 {result.stats['cells']}개)")
-    if result.pseudo.entries:
-        pw = a.map_password or getpass.getpass("대응표 암호: ")
-        map_path = out_name(src, "가명대응표")
-        map_path.write_bytes(result.pseudo.to_xlsx(pw))
-        print(f"대응표: {map_path}  (가명 {len(result.pseudo.entries)}개, 암호를 잃어버리면 복원할 수 없습니다)")
+    if result.pseudo.has_any:
+        pw = a.map_password
+        if not pw and sys.stdin.isatty():
+            pw = getpass.getpass("되돌리기용 대응표 암호 (그냥 Enter면 대응표를 만들지 않음): ")
+        if pw:
+            map_path = out_name(src, "대응표")
+            map_path.write_bytes(result.pseudo.to_xlsx(pw))
+            print(f"대응표: {map_path}  (가명 {len(result.pseudo.entries)}개, 마스킹 {len(result.pseudo.masks)}칸."
+                  " 암호를 잃어버리면 되돌릴 수 없습니다)")
+        else:
+            print("대응표를 만들지 않았습니다. 나중에 되돌리려면 --map-password를 주세요.")
     v = verify(result.output, result.originals)
     if v["findings"]:
         print(f"⚠ 남은 개인정보 의심 {v['count']}건:")
@@ -88,7 +95,7 @@ def cmd_restore(a) -> int:
     mapping = load_mapping(Path(a.mapping).read_bytes(), pw)
     data, n = restore(Path(a.file).read_bytes(), a.password, mapping)
     src = Path(a.file)
-    out = Path(a.out) if a.out else out_name(src, "복원")
+    out = Path(a.out) if a.out else out_name(src, "복원", workbook_ext(data))
     out.write_bytes(data)
     print(f"저장: {out}  (되돌린 셀 {n}개)")
     return 0

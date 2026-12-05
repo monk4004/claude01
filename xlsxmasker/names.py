@@ -31,10 +31,10 @@ def safe_stem(filename: str, fallback: str = "파일") -> str:
     return stem[:_MAX_STEM] or fallback
 
 
-def out_filename(filename: str, suffix: str) -> str:
-    return f"{safe_stem(filename)}_{suffix}.xlsx"
+def out_filename(filename: str, suffix: str, ext: str = ".xlsx") -> str:
+    return f"{safe_stem(filename)}_{suffix}{ext}"
 
 
-def out_path(src: Path, suffix: str) -> Path:
+def out_path(src: Path, suffix: str, ext: str = ".xlsx") -> Path:
     """명령줄용: 원본과 같은 폴더에 NFC 이름으로."""
-    return src.with_name(out_filename(src.name, suffix))
+    return src.with_name(out_filename(src.name, suffix, ext))

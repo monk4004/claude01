@@ -86,6 +86,7 @@ def process(data: bytes, config: dict, password: str | None = None, preview_rows
     # 1) 셀 값
     for sheet in wb.sheets:
         header_row = header_override.get(str(sheet.index), find_header_row(sheet))
+        headers = {c.col: c.text for c in sheet.cells if c.row == header_row}
         sheet_prev = []
         for cell in sheet.cells:
             if cell.row <= header_row or not cell.text.strip() or cell.kind in ("bool", "err"):
@@ -106,6 +107,9 @@ def process(data: bytes, config: dict, password: str | None = None, preview_rows
                     continue
             else:  # clear
                 new = ""
+            if act != "pseudo":
+                pseudo.record_mask(sheet.name, headers.get(cell.col, ""), col_letter(cell.col), cell.row,
+                                   new, orig, cell.kind, act)
             if new == "":
                 wb.clear(sheet, cell)
             else:

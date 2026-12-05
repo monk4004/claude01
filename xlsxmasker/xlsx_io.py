@@ -158,6 +158,24 @@ class Sheet:
     cells: list[CellInfo] = field(default_factory=list)
 
 
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+XLSM_MIME = "application/vnd.ms-excel.sheet.macroEnabled.12"
+
+
+def macro_enabled(data: bytes) -> bool:
+    """매크로 포함 통합 문서(xlsm)인지. 암호가 걸려 있거나 읽을 수 없으면 False."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            ct = zf.read("[Content_Types].xml")
+    except (zipfile.BadZipFile, KeyError):
+        return False
+    return b"macroEnabled" in ct
+
+
+def workbook_ext(data: bytes) -> str:
+    return ".xlsm" if macro_enabled(data) else ".xlsx"
+
+
 class Package:
     """xlsx 압축 파일 안의 조각들."""
 
