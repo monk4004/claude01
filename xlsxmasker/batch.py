@@ -88,7 +88,7 @@ def check_files(first: bytes, others: list[tuple[str, bytes]]) -> list[dict]:
         same = [n for n in sig1 if n in sig and sig1[n] and len(sig1[n] & sig[n]) >= max(1, len(sig1[n]) // 2)]
         ok = bool(same) or not any(sig1.values())
         out.append({"name": name, "ok": ok, "rows": rows,
-                    "note": "" if ok else "첫 파일과 시트·열 제목이 달라 보여요"})
+                    "note": "" if ok else "첫 파일과 형식이 다름"})
     return out
 
 

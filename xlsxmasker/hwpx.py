@@ -81,8 +81,8 @@ def is_hwpx(data: bytes) -> bool:
         return False
 
 
-HWP_GUIDE = ("HWP 파일은 지원하지 않아요. 한글에서 파일을 연 뒤 [파일 → 다른 이름으로 저장하기]에서 "
-             "파일 형식을 ‘한글 표준 문서(*.hwpx)’로 골라 저장한 다음 그 파일을 올려 주세요.")
+HWP_GUIDE = ("HWP 파일은 지원하지 않습니다. 한글에서 [파일 → 다른 이름으로 저장하기] → "
+             "‘한글 표준 문서(*.hwpx)’로 저장 후 사용하세요.")
 
 
 # ───────────────────────── 압축 파일 ─────────────────────────
@@ -109,8 +109,8 @@ class HwpxPackage:
             raise NotHwpx("한글 문서(hwpx)가 아니거나 손상된 파일입니다.")
         manifest = self.parts.get("META-INF/manifest.xml", b"")
         if b"encryption-data" in manifest:
-            raise NotHwpx("암호가 걸린 한글 문서예요. 한글에서 [보안 → 문서 암호 변경/해제]로 암호를 푼 뒤 "
-                          "저장해서 올려 주세요. 가린 다음 결과 파일에 다시 암호를 걸 수 있어요.")
+            raise NotHwpx("암호가 걸린 한글 문서입니다. 한글에서 [보안 → 문서 암호 변경/해제]로 암호를 푼 뒤 "
+                          "사용하세요.")
         self._xml: dict[str, etree._Element] = {}
         self.dirty: set[str] = set()
 

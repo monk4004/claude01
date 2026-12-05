@@ -162,7 +162,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
     def _upload_batch(files):
         """같은 형식의 엑셀 여러 개: 첫 파일로 검사·설정하고 나머지에 같은 설정을 적용."""
         if len(files) > batch.MAX_FILES:
-            return jsonify(error=f"한 번에 {batch.MAX_FILES}개까지 올릴 수 있어요."), 400
+            return jsonify(error=f"한 번에 {batch.MAX_FILES}개까지 올릴 수 있습니다."), 400
         bad = [x.filename for x in files if not x.filename.lower().endswith((".xlsx", ".xlsm"))]
         if bad:
             return jsonify(error="여러 파일 한꺼번에 가리기는 엑셀(xlsx·xlsm) 파일만 됩니다. "
@@ -193,7 +193,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
             return jsonify(error="두 글자 이상 입력하세요."), 400
         item = hwpx.find_term(job["data"], value, body.get("category") or "generic")
         if item is None:
-            return jsonify(error=f"문서에서 ‘{value}’을(를) 찾지 못했어요."), 404
+            return jsonify(error=f"문서에서 ‘{value}’을(를) 찾지 못했습니다."), 404
         return jsonify(item=item)
 
     @app.post("/api/job/<jid>/analyze")
