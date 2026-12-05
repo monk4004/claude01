@@ -129,6 +129,11 @@
   .batchbox .files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   .batchbox .warnfile { background: var(--amber-w); color: var(--amber); }
   .batchbox .warnline { margin-top: 6px; color: var(--amber); }
+  .distinct { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--violet-w); font-size: 13px; color: var(--sub); }
+  .distinct > label:first-child { font-weight: 600; color: #4b3aa8; }
+  .distinct .dcols { display: contents; }
+  .distinct .dcol { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
+  .distinct .dcol:has(input:checked) { border-color: var(--violet); color: #4b3aa8; }
   .linkbtn { background: none; border: 0; color: var(--accent-d); cursor: pointer; font-size: 13px; padding: 0; }
   .empty { padding: 28px; text-align: center; color: var(--muted); }
 
@@ -790,10 +795,39 @@ function renderSheets() {
       </table>
       ${found.length ? "" : `<div class="empty extra-empty">개인정보로 보이는 열이 없습니다.${rest ? "<br>직접 고르려면 ‘나머지 열도 보기’를 켜세요." : ""}</div>`}
       </div>
+      ${distinctBox(s)}
     </div>`;
   }).join("");
   renderTabs();
   showSheet(activeSheet);
+  updateDistinct();
+}
+
+/* 동명이인 구분: 이름 열을 가명으로 바꿀 때, 같은 행의 기준 열 값이 다르면 다른 가명 */
+// 기본 선택은 잘 안 바뀌는 열 하나만 (전화·주소는 바뀔 수 있어 같은 사람이 갈라질 수 있음)
+const DISTINCT_ORDER = ["birth", "rrn", "phone", "email", "address"];
+function distinctBox(s) {
+  const cols = s.columns.filter((c) => c.category !== "name" && c.header);
+  if (!cols.length) return "";
+  const pick = DISTINCT_ORDER.map((k) => cols.find((c) => c.category === k)).find(Boolean);
+  return `<div class="distinct hidden" data-sheet="${s.index}">
+    <label><input type="checkbox" class="d-on" onchange="updateDistinct()"> 동명이인 구분</label>
+    <span class="dcols hidden">${cols.map((c) => `<label class="dcol"><input type="checkbox" value="${c.col}" ${c === pick ? "checked" : ""} onchange="pvData = null"> ${esc(c.header)}</label>`).join("")}</span>
+    <span class="muted d-hint">이름이 같아도 고른 열 값이 다르면 다른 가명</span>
+  </div>`;
+}
+function namePseudoCols(idx) {
+  return [...document.querySelectorAll(`.sheet[data-sheet="${idx}"] tr[data-key]`)]
+    .filter((tr) => tr.querySelector(".act").value === "pseudo" && tr.querySelector(".cat").value === "name");
+}
+function updateDistinct() {
+  document.querySelectorAll(".distinct").forEach((box) => {
+    box.classList.toggle("hidden", !namePseudoCols(box.dataset.sheet).length);
+    const on = box.querySelector(".d-on").checked;
+    box.querySelector(".dcols").classList.toggle("hidden", !on);
+    box.querySelector(".d-hint").classList.toggle("hidden", on);
+  });
+  pvData = null;
 }
 
 function batchBox() {
@@ -850,7 +884,7 @@ function actChanged(sel) {
   tr.classList.toggle("off", sel.value === "keep");
   tr.querySelector(".prefix").classList.toggle("hidden", sel.value !== "pseudo");
   pvData = null;
-  renderTabs(); updateFoot();
+  renderTabs(); updateFoot(); updateDistinct();
 }
 
 function toggleAll(sheet, on) {
@@ -885,9 +919,18 @@ function buildConfig() {
   for (const s of analysis.sheets) header_rows[s.index] = s.header_row;
   const options = { comments: document.querySelector('input[name="opt-comments"]:checked').value };
   for (const k of OPT_KEYS) options[k] = $("opt-" + k).checked;
-  return { columns, header_rows, options };
+  const distinct = {};
+  document.querySelectorAll(".distinct:not(.hidden)").forEach((box) => {
+    if (!box.querySelector(".d-on").checked) return;
+    const cols = [...box.querySelectorAll(".dcol input:checked")].map((i) => i.value);
+    if (cols.length) distinct[box.dataset.sheet] = cols;
+  });
+  return { columns, header_rows, options, distinct };
 }
-document.querySelector("#s2").addEventListener("change", (e) => { if (e.target.matches(".cat, .prefix")) pvData = null; });
+document.querySelector("#s2").addEventListener("change", (e) => {
+  if (e.target.matches(".cat, .prefix")) pvData = null;
+  if (e.target.matches(".cat")) updateDistinct();
+});
 
 /* ── 3단계: 숨은 정보 ── */
 document.querySelectorAll(".opt input").forEach((inp) => inp.addEventListener("change", () => {

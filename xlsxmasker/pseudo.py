@@ -11,6 +11,7 @@ from .xlsx_io import M, Package, Workbook, encrypt_xlsx, split_ref
 DIGIT_CATS = {"phone", "rrn", "card", "account", "license"}
 MAP_SHEET = "가명대응표"
 MAP_HEADERS = ["항목", "가명", "원래 값", "원래 형식", "처음 나온 위치"]
+MAP_DISTINCT_HEADER = "구분 값"  # 동명이인 구분을 켰을 때만 붙는 6번째 열
 MASK_SHEET = "마스킹대응표"
 MASK_HEADERS = ["시트", "열 제목", "원래 열", "행", "바뀐 값", "원래 값", "원래 형식", "처리"]
 MASK_FILE_HEADER = "파일"  # 여러 파일을 한꺼번에 가린 대응표에만 붙는 9번째 열
@@ -34,6 +35,7 @@ class Entry:
     original: str
     kind: str
     first_at: str
+    distinct: str = ""  # 동명이인 구분에 쓴 값 (예: '생년월일 800101')
 
 
 @dataclass
@@ -71,13 +73,17 @@ class Pseudonymizer:
     _index: dict = field(default_factory=dict)
     _counter: dict = field(default_factory=dict)
 
-    def get(self, prefix: str, category: str, text: str, kind: str, where: str) -> str:
-        key = (prefix, normalize(category, text))
+    def get(self, prefix: str, category: str, text: str, kind: str, where: str,
+            distinct: tuple[tuple[str, str, str], ...] = ()) -> str:
+        """distinct: 동명이인 구분용 (열 제목, 항목, 값) 묶음. 이름이 같아도 이 값이 다르면 다른 가명."""
+        key = (prefix, normalize(category, text),
+               tuple(normalize("phone" if c == "birth" else c, v) for _, c, v in distinct if str(v).strip()))
         if key in self._index:
             return self._index[key].pseudonym
         n = self._counter.get(prefix, 0) + 1
         self._counter[prefix] = n
-        e = Entry(prefix, f"{prefix}{n:03d}", text, kind, where)
+        label = " · ".join(f"{h} {v}" for h, _, v in distinct if str(v).strip())
+        e = Entry(prefix, f"{prefix}{n:03d}", text, kind, where, label)
         self._index[key] = e
         self.entries.append(e)
         return e.pseudonym
@@ -100,13 +106,14 @@ class Pseudonymizer:
         wb = OWB()
         ws = wb.active
         ws.title = MAP_SHEET
-        ws.append(MAP_HEADERS)
+        with_distinct = any(e.distinct for e in self.entries)
+        ws.append(MAP_HEADERS + ([MAP_DISTINCT_HEADER] if with_distinct else []))
         for c in ws[1]:
             c.font = Font(bold=True)
         for e in self.entries:
-            ws.append([e.prefix, e.pseudonym, e.original, e.kind, e.first_at])
+            ws.append([e.prefix, e.pseudonym, e.original, e.kind, e.first_at] + ([e.distinct] if with_distinct else []))
             ws.cell(ws.max_row, 3).number_format = "@"
-        for col, width in zip("ABCDE", (12, 14, 36, 10, 24)):
+        for col, width in zip("ABCDEF", (12, 14, 36, 10, 24, 36)):
             ws.column_dimensions[col].width = width
         if self.masks:
             ms = wb.create_sheet(MASK_SHEET)

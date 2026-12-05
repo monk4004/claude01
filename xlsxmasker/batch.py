@@ -39,13 +39,23 @@ def _plan(first: bytes, config: dict) -> list[dict]:
         hr = hr_override.get(idx, find_header_row(sheet))
         plan.append({"sheet": sheet.name, "index": idx, "header_row": hr, "col": col,
                      "header": _headers(sheet, hr).get(col, ""), "spec": spec})
+    # 동명이인 구분 기준 열도 열 제목으로 옮긴다
+    for idx, dcols in (config.get("distinct") or {}).items():
+        sheet = next((s for s in wb.sheets if str(s.index) == str(idx)), None)
+        if sheet is None:
+            continue
+        hr = hr_override.get(str(idx), find_header_row(sheet))
+        heads = _headers(sheet, hr)
+        for col in dcols:
+            plan.append({"sheet": sheet.name, "index": str(idx), "header_row": hr, "col": col,
+                         "header": heads.get(col, ""), "distinct": True})
     return plan
 
 
 def map_config(plan: list[dict], data: bytes, config: dict) -> tuple[dict, list[str]]:
     """다른 파일에 맞춘 설정과 찾지 못한 열 목록."""
     wb = Workbook(Package(data))
-    columns, header_rows, missing = {}, {}, []
+    columns, header_rows, distinct, missing = {}, {}, {}, []
     for p in plan:
         sheet = next((s for s in wb.sheets if s.name == p["sheet"]), None) or \
             next((s for s in wb.sheets if str(s.index) == p["index"]), None)
@@ -67,9 +77,15 @@ def map_config(plan: list[dict], data: bytes, config: dict) -> tuple[dict, list[
                 continue
         else:
             col = p["col"]
+        if p.get("distinct"):
+            distinct.setdefault(str(sheet.index), []).append(col)
+            continue
         header_rows[str(sheet.index)] = hr
         columns[f"{sheet.index}:{col}"] = p["spec"]
-    return {"columns": columns, "header_rows": header_rows, "options": config.get("options") or {}}, missing
+    cfg = {"columns": columns, "header_rows": header_rows, "options": config.get("options") or {}}
+    if distinct:
+        cfg["distinct"] = distinct
+    return cfg, missing
 
 
 def check_files(first: bytes, others: list[tuple[str, bytes]]) -> list[dict]:
