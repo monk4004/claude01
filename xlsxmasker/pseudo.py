@@ -13,6 +13,8 @@ MAP_SHEET = "가명대응표"
 MAP_HEADERS = ["항목", "가명", "원래 값", "원래 형식", "처음 나온 위치"]
 MASK_SHEET = "마스킹대응표"
 MASK_HEADERS = ["시트", "열 제목", "원래 열", "행", "바뀐 값", "원래 값", "원래 형식", "처리"]
+DOC_MASK_SHEET = "문서마스킹대응표"
+DOC_MASK_HEADERS = ["순서", "위치", "바뀐 값", "원래 값", "항목", "처리"]
 
 
 def normalize(category: str, text: str) -> str:
@@ -47,10 +49,22 @@ class MaskEntry:
 
 
 @dataclass
+class DocMaskEntry:
+    """한글 문서에서 마스킹·지우기로 바뀐 글자 하나. 문서에 나온 순서로 다시 맞춘다."""
+    order: int
+    where: str
+    masked: str
+    original: str
+    category: str
+    action: str
+
+
+@dataclass
 class Pseudonymizer:
     """같은 접두어 안에서 같은 값은 항상 같은 가명. 마스킹한 셀도 함께 기록."""
     entries: list[Entry] = field(default_factory=list)
     masks: list[MaskEntry] = field(default_factory=list)
+    doc_masks: list[DocMaskEntry] = field(default_factory=list)
     _index: dict = field(default_factory=dict)
     _counter: dict = field(default_factory=dict)
 
@@ -69,9 +83,12 @@ class Pseudonymizer:
                     kind: str, action: str) -> None:
         self.masks.append(MaskEntry(sheet, header, col, row, masked, original, kind, action))
 
+    def record_doc_mask(self, entry: DocMaskEntry) -> None:
+        self.doc_masks.append(entry)
+
     @property
     def has_any(self) -> bool:
-        return bool(self.entries or self.masks)
+        return bool(self.entries or self.masks or self.doc_masks)
 
     def to_xlsx(self, password: str | None) -> bytes:
         from openpyxl import Workbook as OWB
@@ -99,6 +116,17 @@ class Pseudonymizer:
                     ms.cell(ms.max_row, ci).number_format = "@"
             for col, width in zip("ABCDEFGH", (12, 16, 8, 6, 28, 36, 10, 10)):
                 ms.column_dimensions[col].width = width
+        if self.doc_masks:
+            ds = wb.create_sheet(DOC_MASK_SHEET)
+            ds.append(DOC_MASK_HEADERS)
+            for c in ds[1]:
+                c.font = Font(bold=True)
+            for m in self.doc_masks:
+                ds.append([m.order, m.where, m.masked, m.original, m.category, m.action])
+                for ci in (3, 4):
+                    ds.cell(ds.max_row, ci).number_format = "@"
+            for col, width in zip("ABCDEF", (6, 22, 28, 36, 10, 8)):
+                ds.column_dimensions[col].width = width
         buf = io.BytesIO()
         wb.save(buf)
         data = buf.getvalue()
@@ -108,9 +136,11 @@ class Pseudonymizer:
 class MapData(dict):
     """{가명: (원래 값, 원래 형식)} + 마스킹 기록(masks)."""
 
-    def __init__(self, *a, masks: list[MaskEntry] | None = None, **kw):
+    def __init__(self, *a, masks: list[MaskEntry] | None = None, doc_masks: list[DocMaskEntry] | None = None,
+                 **kw):
         super().__init__(*a, **kw)
         self.masks = masks or []
+        self.doc_masks = doc_masks or []
 
 
 def _rows(sheet) -> dict[int, dict[int, str]]:
@@ -137,6 +167,20 @@ def load_mapping(data: bytes, password: str | None) -> MapData:
                 masks.append(MaskEntry(g[0], g[1], g[2], int(float(g[3])), g[4], g[5], g[6] or "str", g[7]))
             except ValueError:
                 continue
+    doc_masks = []
+    ds = next((s for s in wb.sheets if s.name == DOC_MASK_SHEET), None)
+    if ds is not None:
+        drows = _rows(ds)
+        if [drows.get(1, {}).get(i, "") for i in range(1, 7)] != DOC_MASK_HEADERS:
+            raise ValueError("문서 마스킹 대응표 형식이 아닙니다.")
+        for r in sorted(drows):
+            if r == 1:
+                continue
+            g = [drows[r].get(i, "") for i in range(1, 7)]
+            try:
+                doc_masks.append(DocMaskEntry(int(float(g[0])), g[1], g[2], g[3], g[4], g[5]))
+            except ValueError:
+                continue
     sheet = next((s for s in wb.sheets if s.name == MAP_SHEET), wb.sheets[0] if wb.sheets else None)
     if sheet is None:
         raise ValueError("대응표 시트를 찾을 수 없습니다.")
@@ -153,7 +197,7 @@ def load_mapping(data: bytes, password: str | None) -> MapData:
         row = rows[r]
         if row.get(2):
             out[row[2]] = (row.get(3, ""), row.get(4, "str"))
-    return MapData(out, masks=masks)
+    return MapData(out, masks=masks, doc_masks=doc_masks)
 
 
 def _pattern(mapping: dict) -> re.Pattern | None:

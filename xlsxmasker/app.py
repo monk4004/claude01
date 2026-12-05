@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from flask import Flask, abort, jsonify, request, send_file
 
+from . import hwpx
 from .detect import analyze, find_header_row
 from .engine import DEFAULT_OPTIONS, process
 from .names import nfc, out_filename
@@ -79,6 +80,10 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
     def _notxlsx(e):
         return jsonify(error=str(e)), 400
 
+    @app.errorhandler(hwpx.NotHwpx)
+    def _nothwpx(e):
+        return jsonify(error=str(e)), 400
+
     @app.errorhandler(413)
     def _too_big(e):
         return jsonify(error="파일이 너무 큽니다 (최대 50MB)."), 413
@@ -90,7 +95,8 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
 
     @app.get("/api/meta")
     def meta():
-        return jsonify(categories=CATEGORIES, options=DEFAULT_OPTIONS)
+        return jsonify(categories=CATEGORIES, category_order=list(CATEGORIES), options=DEFAULT_OPTIONS,
+                       hwpx_options=hwpx.DEFAULT_HWPX_OPTIONS)
 
     @app.post("/api/heartbeat")
     def heartbeat():
@@ -120,15 +126,41 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         f = request.files.get("file")
         if not f or not f.filename:
             return jsonify(error="파일을 선택하세요."), 400
-        if not f.filename.lower().endswith((".xlsx", ".xlsm")):
-            return jsonify(error="xlsx 파일만 지원합니다. (xls·csv는 엑셀에서 xlsx로 저장한 뒤 사용하세요)"), 400
+        lower = f.filename.lower()
+        if lower.endswith(".hwp"):
+            return jsonify(error=hwpx.HWP_GUIDE, doc="hwp"), 400
+        if lower.endswith(".hwpx"):
+            data = f.read()
+            if not hwpx.is_hwpx(data):
+                raise hwpx.NotHwpx(hwpx.HWP_GUIDE if hwpx.is_hwp_binary(data) else
+                                   "한글 문서(hwpx)가 아니거나 손상된 파일입니다.")
+            report = hwpx.analyze(data)
+            name = nfc(f.filename)
+            jid = jobs.add({"name": name, "data": data, "doc": "hwpx", "encrypted": False, "result": None})
+            return jsonify(job=jid, filename=name, doc="hwpx", encrypted=False, analysis=report)
+        if not lower.endswith((".xlsx", ".xlsm")):
+            return jsonify(error="엑셀(xlsx·xlsm)과 한글(hwpx) 파일만 지원합니다. "
+                                 "(xls·csv는 엑셀에서 xlsx로 저장한 뒤 사용하세요)"), 400
         raw = f.read()
         data, encrypted = decrypt_if_needed(raw, request.form.get("password") or None)
         wb = Workbook(Package(data))
         report = analyze(wb)
         name = nfc(f.filename)
         jid = jobs.add({"name": name, "data": data, "encrypted": encrypted, "result": None})
-        return jsonify(job=jid, filename=name, encrypted=encrypted, analysis=report)
+        return jsonify(job=jid, filename=name, doc="xlsx", encrypted=encrypted, analysis=report)
+
+    @app.post("/api/job/<jid>/find")
+    def find_term(jid):
+        """한글 문서: 사용자가 직접 넣은 낱말이 문서 어디에 나오는지."""
+        job = jobs.get(jid)
+        body = request.get_json(force=True) or {}
+        value = str(body.get("value") or "").strip()
+        if len(value) < 2:
+            return jsonify(error="두 글자 이상 입력하세요."), 400
+        item = hwpx.find_term(job["data"], value, body.get("category") or "generic")
+        if item is None:
+            return jsonify(error=f"문서에서 ‘{value}’을(를) 찾지 못했어요."), 404
+        return jsonify(item=item)
 
     @app.post("/api/job/<jid>/analyze")
     def reanalyze(jid):
@@ -140,6 +172,9 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
     def preview(jid):
         job = jobs.get(jid)
         config = (request.get_json(force=True) or {}).get("config") or {}
+        if job.get("doc") == "hwpx":
+            result = hwpx.process(job["data"], config, preview_limit=60)
+            return jsonify(paras=result.preview, stats=result.stats)
         result = process(job["data"], config)
         return jsonify(sheets=_side_by_side(job["data"], result.output, config), stats=result.stats)
 
@@ -148,6 +183,15 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         job = jobs.get(jid)
         body = request.get_json(force=True) or {}
         config = body.get("config") or {}
+        if job.get("doc") == "hwpx":
+            result = hwpx.process(job["data"], config)
+            if result.pseudo.has_any and not body.get("map_password"):
+                return jsonify(error="되돌리기용 대응표에 걸 암호를 입력하세요."), 400
+            report = hwpx.verify(result.output, result.originals)
+            mapping = result.pseudo.to_xlsx(body["map_password"]) if result.pseudo.has_any else None
+            job["result"] = {"output": result.output, "mapping": mapping}
+            return jsonify(stats=result.stats, verify=report, has_mapping=mapping is not None,
+                           pseudonyms=len(result.pseudo.entries), masked=len(result.pseudo.doc_masks))
         result = process(job["data"], config)
         if result.pseudo.has_any and not body.get("map_password"):
             return jsonify(error="되돌리기용 대응표에 걸 암호를 입력하세요."), 400
@@ -165,7 +209,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         job = jobs.get(jid)
         res = job.get("result") or {}
         if kind == "result" and res.get("output"):
-            ext = workbook_ext(job["data"])
+            ext = ".hwpx" if job.get("doc") == "hwpx" else workbook_ext(job["data"])
             return _send(res["output"], out_filename(job["name"], "가림", ext))
         if kind == "mapping" and res.get("mapping"):
             return _send(res["mapping"], out_filename(job["name"], "대응표"))
@@ -188,7 +232,15 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
             return jsonify(error=f"대응표: {e}", need_password=True), 401
         except ValueError as e:
             return jsonify(error=str(e)), 400
-        data, n = restore(f.read(), request.form.get("password") or None, mapping)
+        raw = f.read()
+        if f.filename.lower().endswith(".hwp"):
+            return jsonify(error=hwpx.HWP_GUIDE), 400
+        if hwpx.is_hwpx(raw):
+            data, n = hwpx.restore(raw, mapping)
+            resp = _send(data, out_filename(f.filename, "복원", ".hwpx"))
+            resp.headers["X-Restored-Cells"] = str(n)
+            return resp
+        data, n = restore(raw, request.form.get("password") or None, mapping)
         resp = _send(data, out_filename(f.filename, "복원", workbook_ext(data)))
         resp.headers["X-Restored-Cells"] = str(n)
         return resp
@@ -197,7 +249,8 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
 
 
 def _send(data: bytes, filename: str):
-    mime = XLSM_MIME if filename.lower().endswith(".xlsm") else XLSX_MIME
+    lower = filename.lower()
+    mime = XLSM_MIME if lower.endswith(".xlsm") else hwpx.HWPX_DOWNLOAD_MIME if lower.endswith(".hwpx") else XLSX_MIME
     resp = send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=filename)
     resp.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
     return resp
