@@ -40,7 +40,7 @@ def cli_check(exe, tmp: Path):
     src.write_bytes(make_sample())
     run(exe, "analyze", src)
     run(exe, "mask", src, "--pseudo", "--map-password", "pw")
-    out, mp = tmp / "고객명단_가림.xlsx", tmp / "고객명단_가명대응표.xlsx"
+    out, mp = tmp / "고객명단_가림.xlsx", tmp / "고객명단_대응표.xlsx"
     assert out.exists() and mp.exists(), sorted(p.name for p in tmp.iterdir())
     run(exe, "restore", out, mp, "--map-password", "pw")
     wb = openpyxl.load_workbook(tmp / "고객명단_가림_복원.xlsx")

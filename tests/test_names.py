@@ -48,7 +48,7 @@ def test_web_download_name_is_nfc(client):  # noqa: F811
     jid = j["job"]
     cols = {c["key"]: {"action": c["action"], "category": c["category"]}
             for s in j["analysis"]["sheets"] for c in s["columns"]}
-    r = client.post(f"/api/job/{jid}/process", json={"config": {"columns": cols}},
+    r = client.post(f"/api/job/{jid}/process", json={"config": {"columns": cols}, "map_password": "pw"},
                     base_url="http://127.0.0.1:5000")
     assert r.status_code == 200, r.get_json()
     r = client.get(f"/api/job/{jid}/download/result", base_url="http://127.0.0.1:5000")

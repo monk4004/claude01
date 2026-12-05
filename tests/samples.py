@@ -88,3 +88,27 @@ if __name__ == "__main__":
     import sys
 
     make_sample(sys.argv[1] if len(sys.argv) > 1 else "sample.xlsx")
+
+
+VBA_MARKER = b"FAKE-VBA-PROJECT-BINARY"
+
+
+def make_xlsm_sample() -> bytes:
+    """make_sample()을 매크로 포함 통합 문서(xlsm)로 바꾼 것. vbaProject.bin은 가짜 내용."""
+    import re
+    import zipfile
+
+    src = zipfile.ZipFile(io.BytesIO(make_sample()))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for info in src.infolist():
+            data = src.read(info)
+            if info.filename == "[Content_Types].xml":
+                data = data.replace(b"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+                                    b"application/vnd.ms-excel.sheet.macroEnabled.main+xml")
+                data = data.replace(b"</Types>", b'<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>')
+            elif info.filename == "xl/_rels/workbook.xml.rels":
+                data = re.sub(rb"</Relationships>", b'<Relationship Id="rIdVBA" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/></Relationships>', data)
+            zf.writestr(info, data)
+        zf.writestr("xl/vbaProject.bin", VBA_MARKER)
+    return out.getvalue()

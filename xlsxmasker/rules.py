@@ -50,8 +50,12 @@ def mask_phone(t: str) -> str:
         head = 0  # 1588-1234 같은 대표번호: 뒤 4자리만 남김
     else:
         head = 3
-    # 가운데 국번만 가림
-    return _mask_digit_positions(t, head, 4)
+    # 가운데 국번과 마지막 두 자리를 가림: 010-1234-5678 → 010-****-56**
+    idx = [i for i, ch in enumerate(t) if ch.isdigit()]
+    if len(idx) < head + 4:
+        return _mask_digit_positions(t, head, 2)
+    hide = set(idx[head:len(idx) - 4]) | set(idx[-2:])
+    return "".join(STAR if i in hide else ch for i, ch in enumerate(t))
 
 
 def mask_rrn(t: str) -> str:

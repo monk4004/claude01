@@ -90,9 +90,9 @@ def test_mask_values(sample):
     cfg, _ = auto_config(sample)
     ws = openpyxl.load_workbook(io.BytesIO(process(sample, cfg).output))["명단"]
     row = [ws.cell(4, c).value for c in range(1, 14)]
-    assert row == ["홍*동", "010-****-5678", "900101-1******", "서울특별시 강남구 ***", "gi*****@example.com",
+    assert row == ["홍*동", "010-****-56**", "900101-1******", "서울특별시 강남구 ***", "gi*****@example.com",
                    "4111-11**-****-1111", "123-45****-**", "12가**56", "1990-**-**", "30대", "M1234****",
-                   "11-12-******-**", "본인 연락처 010-****-2222 로 회신"]
+                   "11-12-******-**", "본인 연락처 010-****-22** 로 회신"]
     assert ws["A6"].value == "남궁*수"
 
 
@@ -111,7 +111,7 @@ def test_comments_mask_mode(sample):
     cfg["options"] = {"comments": "mask"}
     out = process(sample, cfg).output
     c = openpyxl.load_workbook(io.BytesIO(out))["명단"]["A4"].comment
-    assert c is not None and "010-****-5678" in c.text and "박지성" not in (c.author or "")
+    assert c is not None and "010-****-56**" in c.text and "박지성" not in (c.author or "")
 
 
 def test_pseudo_and_restore(sample):

@@ -20,10 +20,9 @@ from .names import nfc, out_filename
 from .patterns import CATEGORIES
 from .pseudo import load_mapping, restore
 from .verify import verify
-from .xlsx_io import (NotXlsx, Package, PasswordRequired, Workbook, col_letter, decrypt_if_needed,
-                      encrypt_xlsx)
+from .xlsx_io import (XLSM_MIME, XLSX_MIME, NotXlsx, Package, PasswordRequired, Workbook, col_letter,
+                      decrypt_if_needed, encrypt_xlsx, workbook_ext)
 
-XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_UPLOAD = 50 * 1024 * 1024
 PREVIEW_ROWS = 15
 
@@ -150,25 +149,26 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         body = request.get_json(force=True) or {}
         config = body.get("config") or {}
         result = process(job["data"], config)
-        if result.pseudo.entries and not body.get("map_password"):
-            return jsonify(error="가명처리를 하려면 대응표 암호를 입력하세요."), 400
+        if result.pseudo.has_any and not body.get("map_password"):
+            return jsonify(error="되돌리기용 대응표에 걸 암호를 입력하세요."), 400
         report = verify(result.output, result.originals)
         output = result.output
         if body.get("result_password"):
             output = encrypt_xlsx(output, body["result_password"])
-        mapping = result.pseudo.to_xlsx(body["map_password"]) if result.pseudo.entries else None
+        mapping = result.pseudo.to_xlsx(body["map_password"]) if result.pseudo.has_any else None
         job["result"] = {"output": output, "mapping": mapping}
         return jsonify(stats=result.stats, verify=report, has_mapping=mapping is not None,
-                       pseudonyms=len(result.pseudo.entries))
+                       pseudonyms=len(result.pseudo.entries), masked=len(result.pseudo.masks))
 
     @app.get("/api/job/<jid>/download/<kind>")
     def download(jid, kind):
         job = jobs.get(jid)
         res = job.get("result") or {}
         if kind == "result" and res.get("output"):
-            return _send(res["output"], out_filename(job["name"], "가림"))
+            ext = workbook_ext(job["data"])
+            return _send(res["output"], out_filename(job["name"], "가림", ext))
         if kind == "mapping" and res.get("mapping"):
-            return _send(res["mapping"], out_filename(job["name"], "가명대응표"))
+            return _send(res["mapping"], out_filename(job["name"], "대응표"))
         abort(404)
 
     @app.post("/api/job/<jid>/close")
@@ -181,7 +181,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         f = request.files.get("file")
         m = request.files.get("mapping")
         if not f or not m:
-            return jsonify(error="가명처리된 파일과 대응표를 모두 선택하세요."), 400
+            return jsonify(error="가린 파일과 대응표를 모두 선택하세요."), 400
         try:
             mapping = load_mapping(m.read(), request.form.get("map_password") or None)
         except PasswordRequired as e:
@@ -189,7 +189,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         except ValueError as e:
             return jsonify(error=str(e)), 400
         data, n = restore(f.read(), request.form.get("password") or None, mapping)
-        resp = _send(data, out_filename(f.filename, "복원"))
+        resp = _send(data, out_filename(f.filename, "복원", workbook_ext(data)))
         resp.headers["X-Restored-Cells"] = str(n)
         return resp
 
@@ -197,7 +197,8 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
 
 
 def _send(data: bytes, filename: str):
-    resp = send_file(io.BytesIO(data), mimetype=XLSX_MIME, as_attachment=True, download_name=filename)
+    mime = XLSM_MIME if filename.lower().endswith(".xlsm") else XLSX_MIME
+    resp = send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=filename)
     resp.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
     return resp
 
