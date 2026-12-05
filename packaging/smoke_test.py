@@ -87,6 +87,9 @@ def web_check(exe):
 
 
 def main():
+    # CI(Windows)의 파이프 출력은 cp1252라 한글 경로를 찍으면 깨지므로 UTF-8로 고정
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     exe = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory() as t:
         cli_check(exe, Path(t))
