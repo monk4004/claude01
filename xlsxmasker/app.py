@@ -96,8 +96,25 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
     @app.post("/api/heartbeat")
     def heartbeat():
         if lifecycle:
-            lifecycle.beat()
+            lifecycle.beat(request.args.get("tab", "-"))
         return jsonify(ok=True)
+
+    @app.post("/api/bye")
+    def bye():
+        if lifecycle:
+            lifecycle.bye(request.args.get("tab", "-"))
+        return "", 204
+
+    if lifecycle:
+        @app.before_request
+        def _busy_start():
+            with lifecycle.lock:
+                lifecycle.busy += 1
+
+        @app.teardown_request
+        def _busy_end(_exc):
+            with lifecycle.lock:
+                lifecycle.busy -= 1
 
     @app.post("/api/upload")
     def upload():
@@ -216,20 +233,62 @@ def _side_by_side(before: bytes, after: bytes, config: dict) -> list[dict]:
 
 
 class Lifecycle:
-    """마지막 브라우저 탭이 닫히면(신호가 끊기면) 프로그램 종료."""
+    """브라우저 탭이 모두 닫히면 프로그램 종료.
 
-    def __init__(self, timeout: float = 20.0):
-        self.timeout = timeout
-        self.last = None
+    - 탭은 열려 있는 동안 신호(beat)를 보내고, 닫힐 때 작별 신호(bye)를 보낸다.
+    - 작별 신호 뒤 grace초 안에 다른 탭(새로 고침 포함)의 신호가 없으면 종료.
+    - 숨겨진 탭은 브라우저가 타이머를 1분에 한 번 정도로 늦추므로, 작별 신호 없이
+      조용해진 경우는 silence초(기본 5분)를 기다린다.
+    - PC가 절전 모드에서 깨어난 직후에는 기다린 시간을 새로 센다.
+    """
 
-    def beat(self):
-        self.last = time.monotonic()
+    def __init__(self, silence: float = 300.0, grace: float = 5.0, clock=time.monotonic):
+        self.silence = silence
+        self.grace = grace
+        self.clock = clock
+        self.tabs: dict[str, float] = {}
+        self.bye_at: float | None = None
+        self.busy = 0
+        self.lock = threading.Lock()
 
-    def watch(self):
+    def beat(self, tab: str = "-"):
+        with self.lock:
+            self.tabs[tab] = self.clock()
+            self.bye_at = None
+
+    def bye(self, tab: str = "-"):
+        with self.lock:
+            self.tabs.pop(tab, None)
+            if not self.tabs:
+                self.bye_at = self.clock()
+
+    def resume(self):
+        """절전 등으로 시간이 건너뛰었을 때: 열린 탭을 방금 신호 보낸 것으로 본다."""
+        with self.lock:
+            now = self.clock()
+            self.tabs = {t: now for t in self.tabs}
+
+    def should_exit(self) -> bool:
+        with self.lock:
+            if self.busy:
+                return False
+            now = self.clock()
+            if self.bye_at is not None and not self.tabs:
+                return now - self.bye_at > self.grace
+            if self.tabs:
+                return all(now - t > self.silence for t in self.tabs.values())
+            return False  # 아직 아무 탭도 열리지 않음
+
+    def watch(self, tick: float = 2.0):
+        last = time.monotonic()
         while True:
-            time.sleep(2)
-            if self.last is not None and time.monotonic() - self.last > self.timeout:
-                print("브라우저 탭이 닫혀 프로그램을 종료합니다.")
+            time.sleep(tick)
+            now = time.monotonic()
+            if now - last > tick * 10:  # 절전에서 깨어남
+                self.resume()
+            last = now
+            if self.should_exit():
+                print("브라우저 탭이 모두 닫혀 프로그램을 종료합니다.")
                 os._exit(0)
 
 

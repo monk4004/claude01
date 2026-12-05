@@ -4,192 +4,474 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>엑셀 개인정보 가리기</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡</text></svg>">
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #677085; --line: #dfe3ea;
-    --accent: #2f6fde; --accent-weak: #e8f0fd; --warn: #b85c00; --warn-weak: #fff3e3;
-    --ok: #1d7a46; --ok-weak: #e5f5ec; --bad: #c0392b; --bad-weak: #fdecea;
+    --bg: #f4f6fa; --panel: #fff; --text: #191f28; --sub: #4e5968; --muted: #8b95a1; --line: #e5e8eb; --line2: #f2f4f6;
+    --accent: #3182f6; --accent-d: #1b64da; --accent-w: #e8f3ff;
+    --red: #e5484d; --red-w: #fff0f0; --amber: #c27803; --amber-w: #fff7e6; --green: #12a150; --green-w: #e9f8ef;
+    --violet: #7c5cff; --violet-w: #f1edff;
+    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
-  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: center; gap: 24px; }
-  header h1 { font-size: 18px; margin: 0; }
-  header .local { color: var(--muted); font-size: 12px; }
-  nav { display: flex; gap: 4px; margin-left: auto; }
-  nav button { border: 0; background: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 14px; color: var(--muted); }
-  nav button.on { background: var(--accent-weak); color: var(--accent); font-weight: bold; }
-  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
-  .panel h2 { font-size: 15px; margin: 0 0 12px; }
-  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 36px; text-align: center; color: var(--muted); cursor: pointer; transition: .15s; }
-  .drop.over, .drop:hover { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
-  .drop strong { display: block; font-size: 16px; color: var(--text); margin-bottom: 6px; }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; }
+  button { font-family: inherit; }
+  .hidden { display: none !important; }
+
+  /* 상단 */
+  header { background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+  .bar { max-width: 1240px; margin: 0 auto; padding: 0 28px; height: 60px; display: flex; align-items: center; gap: 16px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .logo i { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; color: #fff; font-style: normal; font-size: 15px; }
+  .pill { font-size: 12px; color: var(--green); background: var(--green-w); padding: 4px 10px; border-radius: 999px; }
+  .seg { margin-left: auto; display: flex; background: var(--line2); border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 7px 16px; border-radius: 8px; font-size: 14px; color: var(--sub); cursor: pointer; }
+  .seg button.on { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+  /* 단계 표시 */
+  .steps { max-width: 1240px; margin: 0 auto; padding: 0 28px 14px; display: flex; gap: 8px; }
+  .step { flex: 1; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; color: var(--muted); background: var(--line2); border: 0; text-align: left; cursor: default; font-size: 14px; }
+  .step b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #fff; font-size: 12px; flex: none; }
+  .step small { display: block; font-size: 12px; color: inherit; opacity: .8; }
+  .step.on { background: var(--accent-w); color: var(--accent-d); font-weight: 600; }
+  .step.on b { background: var(--accent); color: #fff; }
+  .step.done { color: var(--sub); cursor: pointer; }
+  .step.done b { background: var(--green); color: #fff; }
+
+  main { flex: 1; min-height: 0; overflow: auto; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 28px 32px; }
+  .card { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
+  .card + .card { margin-top: 16px; }
+  .card.hidden + .card { margin-top: 0; }
+  h2 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.2px; }
+  h3 { font-size: 16px; margin: 0 0 4px; }
+  .lead { color: var(--sub); margin: 0 0 20px; }
+  .muted { color: var(--muted); font-size: 13px; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .grow { flex: 1; }
-  button.primary, button.secondary { border-radius: 6px; padding: 9px 16px; font-size: 14px; cursor: pointer; border: 1px solid var(--accent); }
-  button.primary { background: var(--accent); color: #fff; }
-  button.secondary { background: #fff; color: var(--accent); }
-  button:disabled { opacity: .5; cursor: default; }
-  input[type=text], input[type=password], input[type=number], select { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; font-family: inherit; background: #fff; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { font-size: 12px; color: var(--muted); font-weight: normal; background: #fafbfc; }
-  td.col { font-family: Consolas, monospace; color: var(--muted); width: 36px; }
-  .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
-  .b-high { background: var(--bad-weak); color: var(--bad); }
-  .b-medium { background: var(--warn-weak); color: var(--warn); }
-  .b-none { background: #eef0f3; color: var(--muted); }
-  .b-hidden { background: #eef0f3; color: var(--muted); margin-left: 6px; }
-  .sample { font-size: 12px; color: var(--muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sample b { color: var(--text); font-weight: normal; }
-  .sheet-title { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; }
-  .sheet-title h3 { font-size: 14px; margin: 0; }
-  .muted { color: var(--muted); font-size: 12px; }
-  tr.off td:not(:last-child) { opacity: .55; }
-  .msg { padding: 10px 14px; border-radius: 8px; margin: 10px 0; }
-  .msg.ok { background: var(--ok-weak); color: var(--ok); }
-  .msg.warn { background: var(--warn-weak); color: var(--warn); }
-  .msg.err { background: var(--bad-weak); color: var(--bad); }
-  .cmp td { font-size: 12px; }
-  .cmp .before { color: var(--muted); text-decoration: line-through; text-decoration-color: #c4c9d3; }
-  .cmp .after { color: var(--text); }
-  .opts label { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
-  .hidden { display: none !important; }
-  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; }
+
+  /* 하단 진행 바 */
+  footer { flex: none; background: var(--panel); border-top: 1px solid var(--line); }
+  footer .bar { height: 68px; }
+  .btn { border-radius: 10px; padding: 11px 20px; font-size: 15px; font-weight: 600; cursor: pointer; border: 0; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-d); }
+  .btn.ghost { background: var(--line2); color: var(--sub); }
+  .btn.ghost:hover { background: var(--line); }
+  .btn.soft { background: var(--accent-w); color: var(--accent-d); }
+  .btn.sm { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+
+  /* 1단계 */
+  .drop { border: 2px dashed #c9d2dd; border-radius: var(--radius); padding: 56px 24px; text-align: center; cursor: pointer; transition: .15s; background: #fafbfc; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-w); }
+  .drop .ico { font-size: 40px; }
+  .drop strong { display: block; font-size: 18px; margin: 8px 0 4px; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+  .flow div { background: var(--line2); border-radius: 12px; padding: 14px 16px; }
+  .flow b { color: var(--accent-d); font-size: 13px; }
+  .flow p { margin: 4px 0 0; color: var(--sub); font-size: 13px; }
+
+  /* 2단계: 시트 탭 */
+  .sumline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--line2); color: var(--sub); font-size: 13px; }
+  .chip.red { background: var(--red-w); color: var(--red); }
+  .sheettabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; border-bottom: 2px solid var(--line); }
+  .sheettab { flex: none; border: 0; background: none; padding: 10px 14px 9px; margin-bottom: -2px; border-bottom: 3px solid transparent; cursor: pointer; font-size: 14px; color: var(--sub); display: flex; align-items: center; gap: 8px; border-radius: 8px 8px 0 0; }
+  .sheettab:hover { background: var(--line2); }
+  .sheettab.on { color: var(--text); font-weight: 700; border-bottom-color: var(--accent); background: var(--accent-w); }
+  .sheettab .n { min-width: 20px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--line); color: var(--sub); }
+  .sheettab .n.hot { background: var(--red); color: #fff; }
+  .sheettab .h { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; font-weight: 400; }
+  .sheethead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 0 10px; }
+  .sheethead .name { font-size: 16px; font-weight: 700; }
+  .tablebox { border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: calc(100vh - 470px); min-height: 200px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  th { position: sticky; top: 0; z-index: 1; background: #f9fafb; font-size: 12px; color: var(--muted); font-weight: 600; text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 7px 12px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.col { font-family: Consolas, monospace; color: var(--muted); width: 40px; }
+  tr.off td.dim { opacity: .45; }
+  .why { font-size: 12px; color: var(--muted); }
+  td.reason { max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+  .b-high { background: var(--red-w); color: var(--red); }
+  .b-medium { background: var(--amber-w); color: var(--amber); }
+  .ex { font-size: 13px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ex s { color: var(--muted); text-decoration-color: #c4c9d3; }
+  .ex b { font-weight: 600; }
+  select, input[type=text], input[type=password], input[type=number] { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 13px; font-family: inherit; background: #fff; color: var(--text); }
+  select:focus, input:focus { outline: 2px solid var(--accent-w); border-color: var(--accent); }
+  select.act { font-weight: 600; }
+  select.act[data-v=mask] { color: var(--accent-d); }
+  select.act[data-v=pseudo] { color: var(--violet); }
+  select.act[data-v=partial] { color: var(--amber); }
+  select.act[data-v=clear] { color: var(--red); }
+  select.act[data-v=keep] { color: var(--muted); }
+  .legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 14px; }
+  .legend div { border-radius: 10px; padding: 10px 12px; background: var(--line2); font-size: 12px; color: var(--sub); }
+  .legend b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .legend code { font-family: inherit; background: #fff; padding: 0 4px; border-radius: 4px; }
+  .linkbtn { background: none; border: 0; color: var(--accent-d); cursor: pointer; font-size: 13px; padding: 0; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+
+  /* 3단계: 숨은 정보 */
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .opt { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; gap: 14px; }
+  .opt.on { border-color: #b9d6fd; background: #fbfdff; }
+  .opt .txt { flex: 1; }
+  .opt p { margin: 4px 0 0; color: var(--sub); font-size: 13px; }
+  .opt .eg { margin-top: 8px; background: var(--line2); border-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--sub); }
+  .opt .eg b { color: var(--text); }
+  .opt .eg s { color: var(--red); }
+  .opt .eg ins { color: var(--green); text-decoration: none; font-weight: 600; }
+  .opt .note { margin-top: 6px; font-size: 12px; color: var(--amber); }
+  .tag { font-size: 11px; font-weight: 700; color: var(--accent-d); background: var(--accent-w); padding: 1px 6px; border-radius: 5px; margin-left: 6px; vertical-align: 1px; }
+  .switch { position: relative; width: 42px; height: 24px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: #d1d6db; border-radius: 999px; cursor: pointer; transition: .15s; }
+  .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(18px); }
+  .radios { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .radios label { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; display: flex; gap: 6px; align-items: center; background: #fff; }
+  .radios label:has(input:checked) { border-color: var(--accent); color: var(--accent-d); font-weight: 600; }
+  .always { margin-top: 12px; border-radius: 12px; background: var(--green-w); color: #0b7a3b; padding: 12px 16px; font-size: 13px; }
+
+  /* 4단계 */
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+  .stat { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .stat div { flex: 1; min-width: 110px; background: var(--line2); border-radius: 12px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12px; color: var(--sub); }
+  .cmp td, .cmp th { font-size: 13px; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+  .cmp .before { color: var(--muted); text-decoration: line-through; text-decoration-color: #c4c9d3; font-size: 12px; }
+  .cmp .after { font-weight: 600; }
+  .field { margin-top: 14px; }
+  .field label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .field .row input { flex: 1; min-width: 140px; }
+  .msg { padding: 12px 14px; border-radius: 10px; margin: 10px 0 0; font-size: 13px; }
+  .msg.ok { background: var(--green-w); color: #0b7a3b; }
+  .msg.warn { background: var(--amber-w); color: var(--amber); }
+  .msg.err { background: var(--red-w); color: var(--red); }
+  .result-hero { text-align: center; padding: 8px 0 4px; }
+  .result-hero .big { font-size: 40px; }
+  .downloads { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 16px 0 4px; }
+  .next { margin-top: 16px; border: 1px solid #d9ccff; background: var(--violet-w); border-radius: 12px; padding: 14px 16px; font-size: 13px; color: #4b3aa8; }
+  .next ol { margin: 6px 0 0; padding-left: 18px; }
+
+  /* 복원 */
+  .howto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .howto div { border-radius: 12px; padding: 16px; background: var(--line2); position: relative; }
+  .howto .num { width: 26px; height: 26px; border-radius: 50%; background: var(--violet); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .howto p { margin: 4px 0 0; font-size: 13px; color: var(--sub); }
+  .howto .file { display: inline-block; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 12px; margin-top: 6px; }
+  .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .slot { border: 2px dashed #c9d2dd; border-radius: 12px; padding: 18px; cursor: pointer; text-align: center; background: #fafbfc; }
+  .slot:hover, .slot.over { border-color: var(--violet); background: var(--violet-w); }
+  .slot.has { border-style: solid; border-color: var(--green); background: var(--green-w); }
+  .slot b { display: block; }
+  .slot .fname { font-size: 13px; color: var(--sub); margin-top: 4px; word-break: break-all; }
+
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .scroll { overflow-x: auto; }
-  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
-  dialog::backdrop { background: rgba(0,0,0,.25); }
+  dialog { border: 0; border-radius: var(--radius); padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,.2); min-width: 340px; }
+  dialog::backdrop { background: rgba(0,0,0,.3); }
+  #gone { position: fixed; inset: 0; background: rgba(244,246,250,.95); display: grid; place-items: center; z-index: 10; text-align: center; }
+  @media (max-width: 900px) {
+    .flow, .legend, .howto { grid-template-columns: 1fr 1fr; }
+    .opts, .grid2, .slots { grid-template-columns: 1fr; }
+    .step small { display: none; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>엑셀 개인정보 가리기</h1>
-  <span class="local">모든 처리는 이 PC 안에서만 이루어집니다</span>
-  <nav>
-    <button id="tab-mask" class="on" onclick="showTab('mask')">가리기</button>
-    <button id="tab-restore" onclick="showTab('restore')">가명 복원</button>
+  <div class="bar">
+    <div class="logo"><i>🛡</i>엑셀 개인정보 가리기</div>
+    <span class="pill">🔒 파일은 이 PC 밖으로 나가지 않아요</span>
+    <div class="seg">
+      <button id="mode-mask" class="on" onclick="showMode('mask')">개인정보 가리기</button>
+      <button id="mode-restore" onclick="showMode('restore')">가명 되돌리기</button>
+    </div>
+  </div>
+  <nav class="steps" id="steps">
+    <button class="step on" data-step="1"><b>1</b><span>파일 선택<small>xlsx 올리기</small></span></button>
+    <button class="step" data-step="2"><b>2</b><span>가릴 열 고르기<small>시트별로 확인</small></span></button>
+    <button class="step" data-step="3"><b>3</b><span>숨은 정보 정리<small>메모·속성·피벗 등</small></span></button>
+    <button class="step" data-step="4"><b>4</b><span>확인하고 저장<small>미리보기·재검사</small></span></button>
   </nav>
 </header>
 
-<main>
-<section id="view-mask">
-  <div class="panel" id="step-upload">
+<main id="main">
+<div class="wrap">
+
+<!-- ───── 1단계 ───── -->
+<section id="s1">
+  <div class="card">
+    <h2>개인정보를 가릴 엑셀 파일을 올려 주세요</h2>
+    <p class="lead">숨긴 시트·행·열까지 모두 검사해서 개인정보가 포함된 열을 찾아 드립니다. 원본 파일은 바뀌지 않아요.</p>
     <div class="drop" id="drop">
-      <strong>xlsx 파일을 끌어다 놓거나 눌러서 선택하세요</strong>
-      숨긴 시트까지 모두 검사해 개인정보가 든 열을 추천합니다
+      <div class="ico">📄</div>
+      <strong>여기로 파일을 끌어다 놓거나, 눌러서 선택</strong>
+      <span class="muted">.xlsx · .xlsm, 최대 50MB · 암호 걸린 파일도 열 수 있어요</span>
     </div>
     <input type="file" id="file" accept=".xlsx,.xlsm" class="hidden">
     <div id="upload-msg"></div>
+    <div class="flow">
+      <div><b>1. 파일 선택</b><p>엑셀 파일을 올리면 바로 검사합니다.</p></div>
+      <div><b>2. 가릴 열 고르기</b><p>시트마다 개인정보로 보이는 열과 처리 방법을 추천해요.</p></div>
+      <div><b>3. 숨은 정보 정리</b><p>메모, 작성자 이름처럼 눈에 안 띄는 곳도 지웁니다.</p></div>
+      <div><b>4. 확인하고 저장</b><p>바뀐 모습을 비교하고, 저장한 파일을 다시 검사해요.</p></div>
+    </div>
   </div>
+</section>
 
-  <div id="step-config" class="hidden">
-    <div class="panel">
-      <div class="row">
-        <h2 class="grow" id="file-title" style="margin:0"></h2>
-        <button class="secondary" onclick="resetAll()">다른 파일</button>
+<!-- ───── 2단계 ───── -->
+<section id="s2" class="hidden">
+  <div class="card">
+    <div class="row" style="align-items:flex-start">
+      <div class="grow">
+        <h2>가릴 열을 확인하세요</h2>
+        <p class="lead" style="margin-bottom:12px">추천은 자동으로 정해져 있어요. 시트 탭을 눌러 하나씩 확인하고, 필요한 곳만 바꾸면 됩니다.</p>
       </div>
-      <p class="muted" style="margin:8px 0 0">열마다 처리 방식을 확인하세요. <b>마스킹</b>은 일부를 *로 가리고, <b>가명</b>은 '성명001'처럼 바꾸며 대응표로 되돌릴 수 있습니다.</p>
-      <div id="sheets"></div>
+      <button class="linkbtn" onclick="toggleLegend()" id="legend-btn">처리 방법 설명 보기 ▾</button>
     </div>
-
-    <div class="panel opts">
-      <h2>숨은 정보 처리</h2>
-      <label>셀 메모
-        <select id="opt-comments">
-          <option value="delete">모두 삭제 (권장)</option>
-          <option value="mask">남기되 개인정보만 가리고 작성자 이름 지우기</option>
-        </select>
-      </label>
-      <label><input type="checkbox" id="opt-doc_props" checked> 문서 속성의 작성자·마지막 수정자·회사 이름 지우기</label>
-      <label><input type="checkbox" id="opt-formula_cache" checked> 수식에 남아 있는 마지막 계산값 지우기 (엑셀에서 열 때 다시 계산)</label>
-      <label><input type="checkbox" id="opt-pivot" checked> 피벗 테이블 안의 원본 데이터 사본 지우기 (열 때 새로 고침)</label>
-      <label><input type="checkbox" id="opt-charts" checked> 차트·도형에 복사된 글자 바꾸기</label>
-      <label><input type="checkbox" id="opt-hyperlinks" checked> 이메일 링크(mailto) 가리기</label>
+    <div class="legend hidden" id="legend">
+      <div><b style="color:var(--accent-d)">마스킹</b>일부만 *로 가려요.<br><code>홍길동 → 홍*동</code></div>
+      <div><b style="color:var(--violet)">가명</b>번호 붙은 이름으로 바꿔요. 대응표로 되돌릴 수 있어요.<br><code>홍길동 → 성명001</code></div>
+      <div><b style="color:var(--amber)">문장 속만 가리기</b>비고란처럼 긴 글 안의 개인정보만 가려요.<br><code>010-1234-5678로 연락 → 010-****-5678로 연락</code></div>
+      <div><b style="color:var(--red)">비우기</b>셀 내용을 지워요.<br><code>홍길동 → (빈칸)</code></div>
+      <div><b style="color:var(--muted)">그대로</b>바꾸지 않아요.</div>
     </div>
+    <div class="sumline" id="sumline"></div>
+    <div class="sheettabs" id="sheettabs"></div>
+    <div id="sheets"></div>
+  </div>
+</section>
 
-    <div class="panel">
-      <div class="row">
-        <h2 class="grow" style="margin:0">미리보기</h2>
-        <button class="secondary" id="btn-preview" onclick="doPreview()">원본·결과 비교</button>
-      </div>
-      <div id="preview"></div>
-    </div>
-
-    <div class="panel">
-      <h2>저장</h2>
-      <div id="map-pw-box" class="hidden">
-        <p class="muted" style="margin-top:0">가명 대응표 암호 — 대응표 파일을 열거나 복원할 때 필요합니다. <b>잃어버리면 되돌릴 수 없습니다.</b></p>
-        <div class="row">
-          <input type="password" id="map-pw" placeholder="대응표 암호" autocomplete="new-password">
-          <input type="password" id="map-pw2" placeholder="암호 확인" autocomplete="new-password">
+<!-- ───── 3단계 ───── -->
+<section id="s3" class="hidden">
+  <div class="card">
+    <h2>눈에 잘 안 띄는 곳의 개인정보도 정리할까요?</h2>
+    <p class="lead">셀 값을 가려도 아래 위치에는 원래 값이 그대로 남아 있을 수 있어요. 모두 켜 두는 것을 권장합니다.</p>
+    <div class="opts">
+      <div class="opt on" data-opt="comments">
+        <div class="txt">
+          <h3>셀 메모<span class="tag">권장: 삭제</span></h3>
+          <p>셀 오른쪽 위에 빨간 삼각형이 있는 셀에 마우스를 올리면 보이는 메모예요. 메모 내용과 <b>메모를 단 사람의 이름</b>이 파일에 남습니다.</p>
+          <div class="eg">예: 메모 <b>“김민수: 보호자 010-9876-5432로 연락함”</b></div>
+          <div class="radios">
+            <label><input type="radio" name="opt-comments" value="delete" checked> 메모를 모두 지우기</label>
+            <label><input type="radio" name="opt-comments" value="mask"> 메모는 남기고 개인정보·작성자만 가리기</label>
+          </div>
         </div>
       </div>
-      <div class="row" style="margin-top:10px">
-        <label class="muted"><input type="checkbox" id="use-result-pw" onchange="document.getElementById('result-pw').classList.toggle('hidden', !this.checked)"> 결과 파일에도 열기 암호 걸기</label>
-        <input type="password" id="result-pw" class="hidden" placeholder="결과 파일 암호" autocomplete="new-password">
+      <div class="opt on" data-opt="doc_props">
+        <label class="switch"><input type="checkbox" id="opt-doc_props" checked><span></span></label>
+        <div class="txt">
+          <h3>문서 정보의 이름</h3>
+          <p>엑셀의 <b>파일 → 정보</b>에 보이는 만든 사람, 마지막으로 수정한 사람, 회사 이름이에요. 파일을 받은 사람이 누가 만들었는지 알 수 있어요.</p>
+          <div class="eg">예: 만든 이 <s>홍길동</s> → <ins>(지움)</ins>, 회사 <s>○○구청 복지과</s> → <ins>(지움)</ins></div>
+        </div>
       </div>
-      <div class="row" style="margin-top:14px">
-        <button class="primary" id="btn-process" onclick="doProcess()">개인정보 가리고 검사하기</button>
-        <span id="process-status"></span>
+      <div class="opt on" data-opt="formula_cache">
+        <label class="switch"><input type="checkbox" id="opt-formula_cache" checked><span></span></label>
+        <div class="txt">
+          <h3>수식의 저장된 계산 결과</h3>
+          <p><b>=B2&amp;" "&amp;C2</b> 같은 수식은 마지막 계산 결과를 파일 속에 따로 저장해 둡니다. 원래 셀을 가려도 이 저장된 결과에는 이름·번호가 남아 있어요.</p>
+          <div class="eg">예: 수식 셀 저장값 <s>홍길동 010-1234-5678</s> → <ins>(지움)</ins></div>
+          <div class="note">엑셀에서 열면 수식이 다시 계산되어 가려진 값으로 보여요.</div>
+        </div>
       </div>
-      <div id="result"></div>
+      <div class="opt on" data-opt="pivot">
+        <label class="switch"><input type="checkbox" id="opt-pivot" checked><span></span></label>
+        <div class="txt">
+          <h3>피벗 테이블 속 원본 사본</h3>
+          <p>피벗 테이블은 원본 표 전체를 파일 안에 몰래 복사해 둡니다. 원본 시트를 지워도 피벗 숫자를 <b>더블클릭하면 원래 명단이 다시 나타날 수 있어요.</b></p>
+          <div class="eg">예: 피벗 ‘합계 3명’ 더블클릭 → <s>홍길동, 김민수, 이영희</s> 목록이 새 시트로 나옴</div>
+          <div class="note">지우면 엑셀에서 피벗을 쓸 때 ‘새로 고침’을 한 번 눌러야 해요.</div>
+        </div>
+      </div>
+      <div class="opt on" data-opt="charts">
+        <label class="switch"><input type="checkbox" id="opt-charts" checked><span></span></label>
+        <div class="txt">
+          <h3>차트·도형 안의 글자</h3>
+          <p>차트의 범례·축 이름과 텍스트 상자, 도형에는 셀 값이 복사되어 따로 저장돼요. 셀만 가리면 차트에는 이름이 그대로 보입니다.</p>
+          <div class="eg">예: 차트 범례 <s>홍길동</s> → <ins>홍*동</ins>, 도형 ‘담당 <s>김민수</s>’ → ‘담당 <ins>김*수</ins>’</div>
+        </div>
+      </div>
+      <div class="opt on" data-opt="hyperlinks">
+        <label class="switch"><input type="checkbox" id="opt-hyperlinks" checked><span></span></label>
+        <div class="txt">
+          <h3>이메일 링크 주소</h3>
+          <p>셀에 걸린 메일 보내기 링크(mailto)는 셀 글자와 따로 저장돼요. 글자를 가려도 링크를 누르면 원래 주소가 나타납니다.</p>
+          <div class="eg">예: 링크 <s>mailto:hong@example.com</s> → <ins>mailto:ho***@example.com</ins></div>
+        </div>
+      </div>
+    </div>
+    <div class="always">✔ <b>숨긴 시트·숨긴 행·숨긴 열</b>은 따로 설정하지 않아도 항상 함께 검사하고 가립니다.</div>
+  </div>
+</section>
+
+<!-- ───── 4단계 ───── -->
+<section id="s4" class="hidden">
+  <div class="grid2">
+    <div class="card">
+      <h2>바뀌는 모습 미리보기</h2>
+      <p class="lead" style="margin-bottom:12px">각 시트의 앞쪽 몇 줄을 원본(줄 그은 글자)과 결과로 보여 드려요.</p>
+      <div class="sheettabs" id="pv-tabs"></div>
+      <div id="preview"><div class="empty"><span class="spinner"></span> 만드는 중…</div></div>
+    </div>
+    <div>
+      <div class="card hidden" id="result"></div>
+      <div class="card" id="save-card">
+        <h2>저장하기</h2>
+        <div class="stat" id="plan"></div>
+        <div id="map-pw-box" class="field hidden">
+          <label>가명 대응표 암호 <span class="tag" style="background:var(--violet-w);color:var(--violet)">필수</span></label>
+          <p class="muted" style="margin:0 0 6px">‘가명’으로 바꾼 값을 나중에 되돌릴 때 쓰는 대응표 파일에 걸 암호예요. <b>잃어버리면 되돌릴 수 없어요.</b></p>
+          <div class="row">
+            <input type="password" id="map-pw" placeholder="암호" autocomplete="new-password">
+            <input type="password" id="map-pw2" placeholder="암호 한 번 더" autocomplete="new-password">
+          </div>
+        </div>
+        <div class="field">
+          <label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="use-result-pw" style="margin:0"> 결과 파일에도 열기 암호 걸기 <span class="muted">(선택)</span></label>
+          <input type="password" id="result-pw" class="hidden" placeholder="결과 파일 열기 암호" autocomplete="new-password" style="width:100%;margin-top:6px">
+        </div>
+        <div id="process-msg"></div>
+        <button class="btn primary" id="btn-process" style="width:100%;justify-content:center;margin-top:16px" onclick="doProcess()">개인정보 가리고 저장하기</button>
+      </div>
     </div>
   </div>
 </section>
 
-<section id="view-restore" class="hidden">
-  <div class="panel">
-    <h2>가명 복원</h2>
-    <p class="muted" style="margin-top:0">가명처리된 파일과 함께 저장한 대응표, 대응표 암호로 원래 값을 되돌립니다.</p>
-    <table style="width:auto">
-      <tr><td>가명처리된 파일</td><td><input type="file" id="r-file" accept=".xlsx,.xlsm"></td></tr>
-      <tr><td>가명 대응표</td><td><input type="file" id="r-map" accept=".xlsx"></td></tr>
-      <tr><td>대응표 암호</td><td><input type="password" id="r-map-pw"></td></tr>
-      <tr><td>파일 열기 암호 <span class="muted">(있으면)</span></td><td><input type="password" id="r-pw"></td></tr>
-    </table>
-    <div class="row" style="margin-top:12px">
-      <button class="primary" onclick="doRestore()">복원한 파일 받기</button>
-      <span id="restore-status"></span>
+<!-- ───── 복원 ───── -->
+<section id="restore" class="hidden">
+  <div class="card">
+    <h2>가명을 원래 값으로 되돌리기</h2>
+    <p class="lead">‘가명’으로 처리한 값만 되돌릴 수 있어요. 마스킹(*)이나 비우기로 처리한 값은 원본에 남아 있지 않아 되돌릴 수 없습니다.</p>
+    <div class="howto">
+      <div><span class="num">1</span><b>가릴 때 ‘가명’을 고르면</b><p>저장할 때 파일이 두 개 만들어져요.</p>
+        <span class="file">📄 명단_가림.xlsx</span> <span class="muted">홍길동 → 성명001</span><br>
+        <span class="file">🔑 명단_가명대응표.xlsx</span> <span class="muted">성명001 = 홍길동 (암호 걸림)</span></div>
+      <div><span class="num">2</span><b>대응표는 따로 보관</b><p>가린 파일만 다른 사람에게 보내고, 대응표와 암호는 내 PC에 따로 보관하세요. 둘이 함께 있으면 누구나 원래 값을 볼 수 있어요.</p></div>
+      <div><span class="num">3</span><b>여기에 둘 다 올리면</b><p>가린 파일(또는 그 파일을 고쳐서 돌려받은 파일)과 대응표, 암호를 넣으면 성명001이 다시 홍길동으로 바뀐 파일을 받아요.</p>
+        <span class="file">📄 명단_가림_복원.xlsx</span></div>
     </div>
+    <div class="slots">
+      <div class="slot" id="slot-file"><b>① 가명처리된 파일</b><span class="muted">예: 명단_가림.xlsx</span><div class="fname" id="slot-file-name">눌러서 선택 또는 끌어다 놓기</div></div>
+      <div class="slot" id="slot-map"><b>② 가명 대응표</b><span class="muted">예: 명단_가명대응표.xlsx</span><div class="fname" id="slot-map-name">눌러서 선택 또는 끌어다 놓기</div></div>
+    </div>
+    <input type="file" id="r-file" accept=".xlsx,.xlsm" class="hidden">
+    <input type="file" id="r-map" accept=".xlsx" class="hidden">
+    <div class="row" style="margin-top:16px">
+      <div class="field" style="margin:0"><label>③ 대응표 암호</label><input type="password" id="r-map-pw" placeholder="저장할 때 정한 암호"></div>
+      <div class="field" style="margin:0"><label style="font-weight:400">파일 열기 암호 <span class="muted">(걸어 둔 경우만)</span></label><input type="password" id="r-pw"></div>
+      <span class="grow"></span>
+      <button class="btn primary" onclick="doRestore()" style="align-self:flex-end">되돌린 파일 받기</button>
+    </div>
+    <div id="restore-msg"></div>
   </div>
 </section>
+
+</div>
 </main>
+
+<footer id="footer" class="hidden">
+  <div class="bar">
+    <button class="btn ghost" id="btn-back" onclick="go(step - 1)">← 이전</button>
+    <span class="muted grow" id="foot-info" style="text-align:center"></span>
+    <button class="btn ghost hidden" id="btn-reset" onclick="resetAll()">새 파일로 다시</button>
+    <button class="btn primary" id="btn-next" onclick="go(step + 1)">다음 →</button>
+  </div>
+</footer>
 
 <dialog id="pw-dialog">
   <form method="dialog">
-    <p id="pw-dialog-msg" style="margin-top:0">암호가 걸린 파일입니다.</p>
-    <input type="password" id="pw-input" placeholder="파일 열기 암호" autofocus>
-    <div class="row" style="margin-top:12px; justify-content:flex-end">
-      <button class="secondary" value="cancel">취소</button>
-      <button class="primary" value="ok">열기</button>
+    <h3 id="pw-dialog-msg">암호가 걸린 파일입니다.</h3>
+    <p class="muted" style="margin:0 0 10px">엑셀에서 이 파일을 열 때 쓰는 암호를 입력하세요.</p>
+    <input type="password" id="pw-input" placeholder="파일 열기 암호" style="width:100%" autofocus>
+    <div class="row" style="margin-top:16px; justify-content:flex-end">
+      <button class="btn ghost sm" value="cancel">취소</button>
+      <button class="btn primary sm" value="ok">열기</button>
     </div>
   </form>
 </dialog>
 
+<div id="gone" class="hidden"><div><div style="font-size:40px">⏻</div><h2>프로그램이 종료되었습니다</h2><p class="muted">이 탭을 닫고 프로그램을 다시 실행해 주세요.</p></div></div>
+
 <script>
-const ACTIONS = [
-  ["mask", "마스킹"], ["pseudo", "가명"], ["partial", "문장 속만 가리기"], ["clear", "비우기"], ["keep", "그대로"],
-];
-const CONF = { high: ["확실", "b-high"], medium: ["확인 필요", "b-medium"], none: ["", "b-none"] };
+const ACTIONS = [["mask", "마스킹"], ["pseudo", "가명"], ["partial", "문장 속만 가리기"], ["clear", "비우기"], ["keep", "그대로"]];
+const ACT_LABEL = Object.fromEntries(ACTIONS);
+const CONF = { high: ["확실", "b-high"], medium: ["확인 필요", "b-medium"] };
+const OPT_KEYS = ["doc_props", "formula_cache", "pivot", "charts", "hyperlinks"];
 let CATS = {};
-let job = null, analysis = null, currentFile = null;
+let visited = new Set([1]);
+let job = null, analysis = null, step = 1, activeSheet = null, pvSheet = null, pvData = null, processed = false;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-function showTab(t) {
-  for (const n of ["mask", "restore"]) {
-    $("view-" + n).classList.toggle("hidden", n !== t);
-    $("tab-" + n).classList.toggle("on", n === t);
-  }
+/* ── 프로그램 수명: 탭이 열려 있는 동안 신호, 닫힐 때 작별 신호 ── */
+const TAB = Math.random().toString(36).slice(2);
+let misses = 0;
+function beat() {
+  fetch(`/api/heartbeat?tab=${TAB}`, { method: "POST" })
+    .then(() => { misses = 0; $("gone").classList.add("hidden"); })
+    .catch(() => { if (++misses >= 3) $("gone").classList.remove("hidden"); });
 }
-
-// 탭이 열려 있는 동안 서버에 신호 (마지막 탭이 닫히면 프로그램 종료)
-setInterval(() => fetch("/api/heartbeat", { method: "POST" }).catch(() => {}), 5000);
-fetch("/api/heartbeat", { method: "POST" });
+// 숨겨진 탭에서도 덜 늦춰지도록 워커의 타이머로 신호 시점을 잡는다
+try {
+  const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 10000)"], { type: "text/javascript" })));
+  w.onmessage = beat;
+} catch (e) { setInterval(beat, 10000); }
+beat();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
+window.addEventListener("pagehide", () => navigator.sendBeacon(`/api/bye?tab=${TAB}`));
 fetch("/api/meta").then((r) => r.json()).then((m) => { CATS = m.categories; });
 
+/* ── 화면 전환 ── */
+function showMode(m) {
+  $("mode-mask").classList.toggle("on", m === "mask");
+  $("mode-restore").classList.toggle("on", m === "restore");
+  $("steps").classList.toggle("hidden", m !== "mask");
+  $("restore").classList.toggle("hidden", m !== "restore");
+  for (let i = 1; i <= 4; i++) $("s" + i).classList.toggle("hidden", m !== "mask" || i !== step);
+  $("footer").classList.toggle("hidden", m !== "mask" || step === 1);
+}
+
+function go(n) {
+  if (n < 1 || n > 4 || (n > 1 && !job)) return;
+  step = n; visited.add(n);
+  for (let i = 1; i <= 4; i++) $("s" + i).classList.toggle("hidden", i !== n);
+  document.querySelectorAll(".step").forEach((el) => {
+    const i = +el.dataset.step;
+    el.classList.toggle("on", i === n);
+    el.classList.toggle("done", !!job && i !== n && visited.has(i));
+  });
+  $("footer").classList.toggle("hidden", n === 1);
+  $("btn-next").classList.toggle("hidden", n === 4);
+  $("btn-reset").classList.toggle("hidden", n !== 4);
+  $("btn-next").textContent = n === 3 ? "확인하고 저장 →" : "다음 →";
+  updateFoot();
+  $("main").scrollTop = 0;
+  if (n === 4) enterSave();
+}
+document.querySelectorAll(".step").forEach((el) => el.onclick = () => { const i = +el.dataset.step; if (job && (visited.has(i) || i === step + 1)) go(i); });
+
+function updateFoot() {
+  if (!analysis) return;
+  const cfg = buildConfig();
+  const n = Object.keys(cfg.columns).length;
+  const on = OPT_KEYS.filter((k) => cfg.options[k]).length + 1;
+  $("foot-info").textContent = `${analysis.name || ""}  ·  가릴 열 ${n}개  ·  숨은 정보 ${on}/6 정리`;
+}
+
+/* ── 1단계: 올리기 ── */
 const drop = $("drop");
 drop.onclick = () => $("file").click();
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
@@ -208,8 +490,7 @@ function askPassword(msg) {
 }
 
 async function upload(file, password) {
-  currentFile = file;
-  $("upload-msg").innerHTML = '<p><span class="spinner"></span> 검사하는 중…</p>';
+  $("upload-msg").innerHTML = '<div class="msg ok"><span class="spinner"></span> 파일을 검사하는 중이에요…</div>';
   const fd = new FormData();
   fd.append("file", file);
   if (password) fd.append("password", password);
@@ -217,21 +498,23 @@ async function upload(file, password) {
   const j = await r.json();
   if (r.status === 401 && j.need_password) {
     $("upload-msg").innerHTML = "";
-    const pw = await askPassword(password ? "암호가 맞지 않습니다. 다시 입력하세요." : j.error);
+    const pw = await askPassword(password ? "암호가 맞지 않아요. 다시 입력해 주세요." : "암호가 걸린 파일이에요");
     if (pw) upload(file, pw);
     return;
   }
   if (!r.ok) { $("upload-msg").innerHTML = `<div class="msg err">${esc(j.error)}</div>`; return; }
   $("upload-msg").innerHTML = "";
-  job = j.job;
-  analysis = j.analysis;
-  $("file-title").textContent = j.filename + (j.encrypted ? " 🔒" : "");
-  $("step-upload").classList.add("hidden");
-  $("step-config").classList.remove("hidden");
-  $("preview").innerHTML = ""; $("result").innerHTML = "";
+  job = j.job; analysis = j.analysis; analysis.name = j.filename + (j.encrypted ? " 🔒" : "");
+  processed = false; pvData = null; visited = new Set([1]);
+  $("save-card").classList.remove("hidden");
+  $("result").classList.add("hidden");
+  const first = analysis.sheets.find((s) => s.columns.some((c) => c.category)) || analysis.sheets[0];
+  activeSheet = first ? first.index : null;
   renderSheets();
+  go(2);
 }
 
+/* ── 2단계: 시트 탭과 열 ── */
 function catOptions(selected) {
   const opts = Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${k === selected ? "selected" : ""}>${esc(v)}</option>`);
   opts.push(`<option value="text" ${selected === "text" ? "selected" : ""}>문장 속 개인정보</option>`);
@@ -240,59 +523,97 @@ function catOptions(selected) {
 }
 
 function renderSheets() {
-  const box = $("sheets");
-  box.innerHTML = "";
-  let anyFound = false;
-  for (const s of analysis.sheets) {
+  const total = analysis.sheets.reduce((a, s) => a + s.columns.filter((c) => c.category).length, 0);
+  const hiddenN = analysis.sheets.filter((s) => s.state !== "visible").length;
+  $("sumline").innerHTML = `<span class="chip">📄 ${esc(analysis.name)}</span>
+    <span class="chip">시트 ${analysis.sheets.length}개${hiddenN ? ` (숨긴 시트 ${hiddenN})` : ""}</span>
+    <span class="chip ${total ? "red" : ""}">개인정보 의심 ${total}열</span>`;
+  $("sheets").innerHTML = analysis.sheets.map((s) => {
     const found = s.columns.filter((c) => c.category);
-    anyFound ||= found.length > 0;
-    const hidden = s.state !== "visible" ? '<span class="badge b-hidden">숨긴 시트</span>' : "";
-    const wrap = document.createElement("div");
-    wrap.innerHTML = `
-      <div class="sheet-title">
-        <h3>${esc(s.name)}</h3>${hidden}
-        <span class="muted">${s.rows}행 · 개인정보 의심 ${found.length}열</span>
+    const rest = s.columns.length - found.length;
+    return `<div class="sheet" data-sheet="${s.index}">
+      <div class="sheethead">
+        <span class="name">${esc(s.name)}</span>
+        ${s.state !== "visible" ? '<span class="badge" style="background:var(--line2);color:var(--sub)">숨긴 시트</span>' : ""}
+        <span class="muted">${s.rows}행 · ${s.columns.length}열 중 ${found.length}열 의심</span>
         <span class="grow"></span>
-        <label class="muted">제목 행 <input type="number" min="0" max="50" value="${s.header_row}" style="width:56px" onchange="changeHeader(${s.index}, this.value)"></label>
-        <label class="muted"><input type="checkbox" onchange="toggleAll(${s.index}, this.checked)"> 모든 열 보기</label>
+        ${rest ? `<label class="muted row" style="gap:6px"><input type="checkbox" onchange="toggleAll(${s.index}, this.checked)"> 나머지 ${rest}열도 보기</label>` : ""}
+        <label class="muted">제목 줄 <input type="number" min="0" max="50" value="${s.header_row}" style="width:60px" title="열 제목이 있는 행 번호. 0이면 제목 없음" onchange="changeHeader(${s.index}, this.value)"></label>
       </div>
-      <div class="scroll"><table data-sheet="${s.index}">
-        <tr><th>열</th><th>열 제목</th><th>판단</th><th>예시 (원본 → 결과)</th><th>항목</th><th>처리</th><th>가명 접두어</th></tr>
-        ${s.columns.map((c) => colRow(c)).join("")}
-      </table></div>`;
-    box.appendChild(wrap);
-  }
-  if (!anyFound) box.insertAdjacentHTML("afterbegin", '<div class="msg ok">자동으로 찾은 개인정보 열이 없습니다. "모든 열 보기"로 직접 지정할 수 있습니다.</div>');
-  updatePwBox();
+      <div class="tablebox"><table>
+        <thead><tr><th>열</th><th>열 제목</th><th>찾은 이유</th><th>예시 (원본 → 결과)</th><th>처리 방법</th><th>항목</th><th class="pfx-h">가명 이름</th></tr></thead>
+        <tbody>${s.columns.map(colRow).join("")}</tbody>
+      </table>
+      ${found.length ? "" : `<div class="empty extra-empty">이 시트에서는 개인정보로 보이는 열을 찾지 못했어요.${rest ? "<br>직접 고르려면 ‘나머지 열도 보기’를 켜세요." : ""}</div>`}
+      </div>
+    </div>`;
+  }).join("");
+  renderTabs();
+  showSheet(activeSheet);
+}
+
+function sheetCount(idx) {
+  return [...document.querySelectorAll(`.sheet[data-sheet="${idx}"] select.act`)].filter((s) => s.value !== "keep").length;
+}
+
+function renderTabs() {
+  $("sheettabs").innerHTML = analysis.sheets.map((s) => {
+    const n = sheetCount(s.index);
+    return `<button class="sheettab ${s.index === activeSheet ? "on" : ""}" onclick="showSheet(${s.index})">
+      ${esc(s.name)} ${s.state !== "visible" ? '<span class="h">숨김</span>' : ""}<span class="n ${n ? "hot" : ""}" title="가릴 열 수">${n}</span></button>`;
+  }).join("");
+}
+
+function showSheet(idx) {
+  activeSheet = idx;
+  document.querySelectorAll("#sheets .sheet").forEach((el) => el.classList.toggle("hidden", +el.dataset.sheet !== idx));
+  renderTabs();
 }
 
 function colRow(c) {
-  const [label, cls] = CONF[c.confidence] || CONF.none;
-  const sample = c.samples.length ? `<div class="sample" title="${esc(c.samples.map((s) => s[0] + " → " + s[1]).join("\n"))}">${esc(c.samples[0][0])} → <b>${esc(c.samples[0][1])}</b></div>` : "";
-  const hide = c.category ? "" : "hidden extra";
-  return `<tr class="${hide} ${c.action === "keep" ? "off" : ""}" data-key="${c.key}">
-    <td class="col">${c.col}</td>
-    <td>${esc(c.header) || '<span class="muted">(제목 없음)</span>'}</td>
-    <td>${label ? `<span class="badge ${cls}" title="${esc(c.reason)}">${label}</span>` : ""}<div class="muted">${esc(c.reason)}</div></td>
-    <td>${sample}</td>
-    <td><select class="cat" onchange="updatePwBox()">${catOptions(c.category)}</select></td>
-    <td><select class="act" onchange="this.closest('tr').classList.toggle('off', this.value==='keep'); updatePwBox()">
+  const [label, cls] = CONF[c.confidence] || ["", ""];
+  const ex = c.samples.length ? `<div class="ex" title="${esc(c.samples.map((s) => s[0] + " → " + s[1]).join("\n"))}"><s>${esc(c.samples[0][0])}</s> → <b>${esc(c.samples[0][1])}</b></div>` : '<span class="muted">-</span>';
+  return `<tr class="${c.category ? "" : "hidden extra"} ${c.action === "keep" ? "off" : ""}" data-key="${c.key}">
+    <td class="col dim">${c.col}</td>
+    <td class="dim"><b>${esc(c.header) || '<span class="muted">(제목 없음)</span>'}</b></td>
+    <td class="dim reason" title="${esc(c.reason)}">${label ? `<span class="badge ${cls}">${label}</span> ` : ""}<span class="why">${esc(c.reason)}</span></td>
+    <td class="dim">${ex}</td>
+    <td><select class="act" data-v="${c.action}" onchange="actChanged(this)">
       ${ACTIONS.map(([v, l]) => `<option value="${v}" ${v === c.action ? "selected" : ""}>${l}</option>`).join("")}
     </select></td>
-    <td><input type="text" class="prefix" placeholder="${esc(CATS[c.category] || "값")}" style="width:90px"></td>
+    <td class="dim"><select class="cat">${catOptions(c.category)}</select></td>
+    <td><input type="text" class="prefix ${c.action === "pseudo" ? "" : "hidden"}" placeholder="${esc(CATS[c.category] || "값")}001…" style="width:110px" title="가명 앞부분. 비워 두면 항목 이름을 씁니다"></td>
   </tr>`;
 }
 
+function actChanged(sel) {
+  const tr = sel.closest("tr");
+  sel.dataset.v = sel.value;
+  tr.classList.toggle("off", sel.value === "keep");
+  tr.querySelector(".prefix").classList.toggle("hidden", sel.value !== "pseudo");
+  pvData = null;
+  renderTabs(); updateFoot();
+}
+
 function toggleAll(sheet, on) {
-  document.querySelectorAll(`table[data-sheet="${sheet}"] tr.extra`).forEach((tr) => tr.classList.toggle("hidden", !on));
+  document.querySelectorAll(`.sheet[data-sheet="${sheet}"] tr.extra`).forEach((tr) => tr.classList.toggle("hidden", !on));
+  const e = document.querySelector(`.sheet[data-sheet="${sheet}"] .extra-empty`);
+  if (e) e.classList.toggle("hidden", on);
+}
+
+function toggleLegend() {
+  const l = $("legend"); l.classList.toggle("hidden");
+  $("legend-btn").textContent = l.classList.contains("hidden") ? "처리 방법 설명 보기 ▾" : "처리 방법 설명 닫기 ▴";
 }
 
 async function changeHeader(sheet, value) {
   const hr = {}; hr[sheet] = parseInt(value || "0", 10);
   for (const s of analysis.sheets) if (s.index !== sheet) hr[s.index] = s.header_row;
-  const r = await fetch(`/api/job/${job}/analyze`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ header_rows: hr }) });
-  analysis = (await r.json()).analysis;
-  renderSheets();
+  const r = await post(`/api/job/${job}/analyze`, { header_rows: hr });
+  const name = analysis.name;
+  analysis = (await r.json()).analysis; analysis.name = name;
+  pvData = null;
+  renderSheets(); updateFoot();
 }
 
 function buildConfig() {
@@ -300,114 +621,160 @@ function buildConfig() {
   document.querySelectorAll("#sheets tr[data-key]").forEach((tr) => {
     const action = tr.querySelector(".act").value;
     if (action === "keep") return;
-    columns[tr.dataset.key] = {
-      action,
-      category: tr.querySelector(".cat").value,
-      prefix: tr.querySelector(".prefix").value.trim(),
-    };
+    columns[tr.dataset.key] = { action, category: tr.querySelector(".cat").value, prefix: tr.querySelector(".prefix").value.trim() };
   });
   const header_rows = {};
   for (const s of analysis.sheets) header_rows[s.index] = s.header_row;
-  const options = { comments: $("opt-comments").value };
-  for (const k of ["doc_props", "formula_cache", "pivot", "charts", "hyperlinks"]) options[k] = $("opt-" + k).checked;
+  const options = { comments: document.querySelector('input[name="opt-comments"]:checked').value };
+  for (const k of OPT_KEYS) options[k] = $("opt-" + k).checked;
   return { columns, header_rows, options };
 }
+document.querySelector("#s2").addEventListener("change", (e) => { if (e.target.matches(".cat, .prefix")) pvData = null; });
 
-function updatePwBox() {
-  const usesPseudo = [...document.querySelectorAll("#sheets .act")].some((s) => s.value === "pseudo");
-  $("map-pw-box").classList.toggle("hidden", !usesPseudo);
+/* ── 3단계: 숨은 정보 ── */
+document.querySelectorAll(".opt input").forEach((inp) => inp.addEventListener("change", () => {
+  const card = inp.closest(".opt");
+  if (inp.type === "checkbox") card.classList.toggle("on", inp.checked);
+  pvData = null; updateFoot();
+}));
+
+/* ── 4단계: 미리보기와 저장 ── */
+function enterSave() {
+  const cfg = buildConfig();
+  const acts = Object.values(cfg.columns).map((c) => c.action);
+  const cnt = (a) => acts.filter((x) => x === a).length;
+  $("plan").innerHTML = `
+    <div><b>${cnt("mask") + cnt("partial")}</b><span>마스킹할 열</span></div>
+    <div><b style="color:var(--violet)">${cnt("pseudo")}</b><span>가명으로 바꿀 열</span></div>
+    <div><b style="color:var(--red)">${cnt("clear")}</b><span>비울 열</span></div>`;
+  $("map-pw-box").classList.toggle("hidden", !cnt("pseudo"));
+  if (!pvData) loadPreview(cfg); else renderPreview();
 }
 
-async function doPreview() {
-  $("preview").innerHTML = '<p><span class="spinner"></span> 만드는 중…</p>';
-  const r = await fetch(`/api/job/${job}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config: buildConfig() }) });
+async function loadPreview(cfg) {
+  $("pv-tabs").innerHTML = "";
+  $("preview").innerHTML = '<div class="empty"><span class="spinner"></span> 미리보기를 만드는 중…</div>';
+  const r = await post(`/api/job/${job}/preview`, { config: cfg });
   const j = await r.json();
-  if (!r.ok) { $("preview").innerHTML = `<div class="msg err">${esc(j.error || "미리보기 실패")}</div>`; return; }
-  if (!j.sheets.length) { $("preview").innerHTML = '<p class="muted">처리할 열이 없습니다.</p>'; return; }
-  $("preview").innerHTML = j.sheets.map((s) => `
-    <div class="sheet-title"><h3>${esc(s.name)}</h3><span class="muted">앞쪽 ${s.rows.length}행</span></div>
-    <div class="scroll"><table class="cmp">
-      <tr><th>행</th>${s.cols.map((c, i) => `<th>${c} ${esc(s.headers[i])}</th>`).join("")}</tr>
-      ${s.rows.map((r) => `<tr><td class="col">${r.row}</td>${r.cells.map(([b, a]) =>
-        b === a ? `<td>${esc(b)}</td>` : `<td><div class="before">${esc(b)}</div><div class="after">${esc(a) || '<span class="muted">(비움)</span>'}</div></td>`).join("")}</tr>`).join("")}
-    </table></div>`).join("");
+  if (!r.ok) { $("preview").innerHTML = `<div class="msg err">${esc(j.error || "미리보기를 만들지 못했어요")}</div>`; return; }
+  pvData = j.sheets;
+  pvSheet = pvData.length ? (pvData.find((s) => s.index === activeSheet) || pvData[0]).index : null;
+  renderPreview();
 }
+
+function renderPreview() {
+  if (!pvData.length) { $("pv-tabs").innerHTML = ""; $("preview").innerHTML = '<div class="empty">가릴 열이 없어요. 2단계에서 처리 방법을 골라 주세요.</div>'; return; }
+  $("pv-tabs").innerHTML = pvData.map((s) => `<button class="sheettab ${s.index === pvSheet ? "on" : ""}" onclick="pvSheet=${s.index};renderPreview()">${esc(s.name)}</button>`).join("");
+  const s = pvData.find((x) => x.index === pvSheet);
+  $("preview").innerHTML = `<div class="tablebox" style="margin-top:12px;max-height:calc(100vh - 360px)"><table class="cmp">
+    <thead><tr><th>행</th>${s.cols.map((c, i) => `<th>${c} ${esc(s.headers[i])}</th>`).join("")}</tr></thead>
+    <tbody>${s.rows.map((r) => `<tr><td class="col">${r.row}</td>${r.cells.map(([b, a]) =>
+      b === a ? `<td>${esc(b)}</td>` : `<td><div class="before">${esc(b)}</div><div class="after">${esc(a) || '<span class="muted">(빈칸)</span>'}</div></td>`).join("")}</tr>`).join("")}</tbody>
+  </table></div>`;
+}
+
+$("use-result-pw").onchange = (e) => $("result-pw").classList.toggle("hidden", !e.target.checked);
 
 async function doProcess() {
-  const config = buildConfig();
-  const body = { config };
+  const body = { config: buildConfig() };
+  const err = (m) => { $("process-msg").innerHTML = `<div class="msg err">${m}</div>`; };
+  $("process-msg").innerHTML = "";
+  if (!Object.keys(body.config.columns).length && !confirm("가릴 열이 없습니다. 숨은 정보만 정리해서 저장할까요?")) return;
   if (!$("map-pw-box").classList.contains("hidden")) {
-    if (!$("map-pw").value) { alert("대응표 암호를 입력하세요."); return; }
-    if ($("map-pw").value !== $("map-pw2").value) { alert("대응표 암호 확인이 일치하지 않습니다."); return; }
+    if (!$("map-pw").value) return err("가명 대응표 암호를 입력해 주세요.");
+    if ($("map-pw").value !== $("map-pw2").value) return err("두 번 입력한 대응표 암호가 서로 달라요.");
     body.map_password = $("map-pw").value;
   }
   if ($("use-result-pw").checked) {
-    if (!$("result-pw").value) { alert("결과 파일 암호를 입력하세요."); return; }
+    if (!$("result-pw").value) return err("결과 파일 암호를 입력해 주세요.");
     body.result_password = $("result-pw").value;
   }
   $("btn-process").disabled = true;
-  $("process-status").innerHTML = '<span class="spinner"></span> 처리하고 결과 파일을 다시 검사하는 중…';
-  $("result").innerHTML = "";
+  $("btn-process").innerHTML = '<span class="spinner"></span> 가리고, 저장한 파일을 다시 검사하는 중…';
   try {
-    const r = await fetch(`/api/job/${job}/process`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await post(`/api/job/${job}/process`, body);
     const j = await r.json();
-    if (!r.ok) { $("result").innerHTML = `<div class="msg err">${esc(j.error)}</div>`; return; }
+    if (!r.ok) return err(esc(j.error));
     renderResult(j);
   } finally {
     $("btn-process").disabled = false;
-    $("process-status").innerHTML = "";
+    $("btn-process").textContent = "개인정보 가리고 저장하기";
   }
 }
 
 function renderResult(j) {
-  const s = j.stats;
+  const s = j.stats, v = j.verify;
   const extra = [
-    s.comments && `메모 ${s.comments}개`, s.formula_caches && `수식 계산값 ${s.formula_caches}개`,
-    s.chart_texts && `차트·도형 글자 ${s.chart_texts}개`, s.pivot_caches && `피벗 캐시 ${s.pivot_caches}개`,
-    s.doc_props && `문서 속성 ${s.doc_props}개`, s.hyperlinks && `링크 ${s.hyperlinks}개`,
+    s.comments && `메모 ${s.comments}개`, s.formula_caches && `수식 결과 ${s.formula_caches}개`,
+    s.chart_texts && `차트·도형 글자 ${s.chart_texts}개`, s.pivot_caches && `피벗 사본 ${s.pivot_caches}개`,
+    s.doc_props && `문서 정보 ${s.doc_props}개`, s.hyperlinks && `링크 ${s.hyperlinks}개`,
   ].filter(Boolean).join(", ");
-  let html = `<div class="msg ok">셀 ${s.cells}개를 바꿨습니다.${extra ? " 숨은 정보: " + extra + " 정리." : ""}</div>`;
-  const v = j.verify;
+  let html = `<div class="result-hero"><div class="big">${v.count === 0 ? "✅" : "⚠️"}</div>
+    <h2>${v.count === 0 ? "다 가렸어요" : "확인이 필요한 값이 남았어요"}</h2>
+    <p class="muted" style="margin:0">셀 ${s.cells}개를 바꿨어요.${extra ? "<br>숨은 정보: " + extra + " 정리" : ""}</p></div>`;
   if (v.count === 0) {
-    html += '<div class="msg ok">재검사: 결과 파일에서 남은 개인정보를 찾지 못했습니다.</div>';
+    html += '<div class="msg ok">저장한 결과 파일을 처음부터 다시 검사했고, 남은 개인정보를 찾지 못했어요.</div>';
   } else {
-    html += `<div class="msg warn">재검사: 개인정보로 의심되는 값 ${v.count}건${v.truncated ? " 이상" : ""}이 남아 있습니다. 확인 후 필요하면 설정을 바꿔 다시 처리하세요.</div>
-      <div class="scroll"><table><tr><th>위치</th><th>셀</th><th>항목</th><th>값 (가려서 표시)</th></tr>
+    html += `<div class="msg warn">결과 파일에 개인정보로 의심되는 값이 ${v.count}건${v.truncated ? " 이상" : ""} 남아 있어요. 아래 위치를 확인하고, 필요하면 2단계로 돌아가 처리 방법을 바꿔 다시 저장하세요.</div>
+      <div class="tablebox" style="margin-top:10px;max-height:220px;min-height:0"><table><thead><tr><th>위치</th><th>셀</th><th>항목</th><th>값</th></tr></thead><tbody>
       ${v.findings.slice(0, 100).map((f) => `<tr><td>${esc(f.where)}</td><td class="col">${esc(f.ref)}</td><td>${esc(f.label)}</td><td>${esc(f.preview)}</td></tr>`).join("")}
-      </table></div>`;
+      </tbody></table></div>`;
   }
-  html += `<div class="row" style="margin-top:12px">
-    <a href="/api/job/${job}/download/result"><button class="primary">결과 파일 받기</button></a>
-    ${j.has_mapping ? `<a href="/api/job/${job}/download/mapping"><button class="secondary">가명 대응표 받기 (가명 ${j.pseudonyms}개)</button></a>` : ""}
+  html += `<div class="downloads">
+    <a class="btn primary" href="/api/job/${job}/download/result">📄 결과 파일 받기</a>
+    ${j.has_mapping ? `<a class="btn soft" href="/api/job/${job}/download/mapping" style="background:var(--violet-w);color:var(--violet)">🔑 가명 대응표 받기</a>` : ""}
   </div>`;
-  if (j.has_mapping) html += '<p class="muted">대응표는 결과 파일과 따로 보관하세요. 대응표와 암호가 함께 있으면 누구나 원래 값을 볼 수 있습니다.</p>';
+  if (j.has_mapping) html += `<div class="next"><b>🔑 가명 ${j.pseudonyms}개를 나중에 되돌리려면</b><ol>
+      <li>결과 파일과 대응표를 <b>둘 다</b> 받아 두세요. 다른 사람에게는 결과 파일만 보내세요.</li>
+      <li>대응표와 암호는 함께 두지 말고 따로 보관하세요.</li>
+      <li>위쪽의 <a href="#" onclick="showMode('restore');return false">가명 되돌리기</a>에 두 파일과 암호를 넣으면 원래 값으로 바뀐 파일을 받아요.</li></ol></div>`;
+  html += `<p style="text-align:center;margin:14px 0 0"><button class="linkbtn" onclick="$('save-card').classList.remove('hidden');this.remove()">설정을 바꿔 다시 저장하기</button></p>`;
   $("result").innerHTML = html;
+  $("result").classList.remove("hidden");
+  $("save-card").classList.add("hidden");
+  $("main").scrollTop = 0;
 }
 
 function resetAll() {
   if (job) fetch(`/api/job/${job}/close`, { method: "POST" });
-  job = null; analysis = null;
-  $("file").value = "";
-  $("step-config").classList.add("hidden");
-  $("step-upload").classList.remove("hidden");
+  job = null; analysis = null; pvData = null;
+  $("file").value = ""; $("map-pw").value = ""; $("map-pw2").value = "";
+  $("result").classList.add("hidden"); $("save-card").classList.remove("hidden"); $("process-msg").innerHTML = "";
+  $("btn-process").textContent = "개인정보 가리고 저장하기";
+  go(1);
 }
+
+/* ── 복원 ── */
+function slot(id, input, nameId) {
+  const el = $(id), inp = $(input);
+  const set = (f) => { const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; show(); };
+  const show = () => { const f = inp.files[0]; el.classList.toggle("has", !!f); $(nameId).textContent = f ? "✔ " + f.name : "눌러서 선택 또는 끌어다 놓기"; };
+  el.onclick = () => inp.click();
+  inp.onchange = show;
+  el.ondragover = (e) => { e.preventDefault(); el.classList.add("over"); };
+  el.ondragleave = () => el.classList.remove("over");
+  el.ondrop = (e) => { e.preventDefault(); el.classList.remove("over"); if (e.dataTransfer.files[0]) set(e.dataTransfer.files[0]); };
+}
+slot("slot-file", "r-file", "slot-file-name");
+slot("slot-map", "r-map", "slot-map-name");
 
 async function doRestore() {
   const f = $("r-file").files[0], m = $("r-map").files[0];
-  if (!f || !m) { $("restore-status").innerHTML = '<span class="msg err">두 파일을 모두 선택하세요.</span>'; return; }
+  const msg = (cls, t) => { $("restore-msg").innerHTML = `<div class="msg ${cls}">${t}</div>`; };
+  if (!f || !m) return msg("err", "① 가명처리된 파일과 ② 대응표를 모두 선택해 주세요.");
   const fd = new FormData();
   fd.append("file", f); fd.append("mapping", m);
   fd.append("map_password", $("r-map-pw").value); fd.append("password", $("r-pw").value);
-  $("restore-status").innerHTML = '<span class="spinner"></span>';
+  msg("ok", '<span class="spinner"></span> 되돌리는 중…');
   const r = await fetch("/api/restore", { method: "POST", body: fd });
-  if (!r.ok) { const j = await r.json(); $("restore-status").innerHTML = `<span class="msg err">${esc(j.error)}</span>`; return; }
+  if (!r.ok) { const j = await r.json(); return msg("err", esc(j.error)); }
   const n = r.headers.get("X-Restored-Cells");
   const blob = await r.blob();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = f.name.replace(/\.xlsx?m?$/i, "") + "_복원.xlsx";
+  a.download = f.name.replace(/\.xls[xm]$/i, "") + "_복원.xlsx";
   a.click();
-  $("restore-status").innerHTML = `<span class="msg ok">셀 ${n}개를 되돌렸습니다.</span>`;
+  msg("ok", `✅ 셀 ${n}개를 원래 값으로 되돌린 파일을 내려받았어요.`);
 }
 </script>
 </body>
