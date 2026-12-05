@@ -867,12 +867,15 @@ def verify(data: bytes, originals: set[str] | None = None) -> dict:
 
 
 # ───────────────────────── 되돌리기 ─────────────────────────
-def restore(data: bytes, mapping) -> tuple[bytes, int]:
+def restore(data: bytes, mapping) -> tuple[bytes, int, int]:
     """가명(성명001)은 글자 그대로 찾아 되돌리고, 마스킹(홍*동)은 문서 순서대로 기록과 맞춰 되돌린다.
+    (결과, 되돌린 곳 수, 누구 것인지 몰라 남긴 곳 수)
 
     - 문장이 고쳐지거나 문단·표가 옮겨져도 가명은 찾아서 되돌린다.
     - 마스킹된 값은 같은 모양이 하나의 원래 값에만 대응하면 어디서든 되돌린다. 같은 모양이 여러
       원래 값에 대응하면(홍*동 = 홍길동, 홍기동) 문서에 나온 순서대로 맞춘다.
+    - 엑셀 대응표도 쓸 수 있다: 가린 엑셀을 보고 LLM이 새로 쓴 한글 문서 속 가명을 되돌린다.
+      엑셀에서 *로 가린 값은 하나의 원래 값에만 대응할 때만 되돌린다 (순서를 알 수 없으므로).
     - 지운(비운) 글자는 자리가 남지 않아 되돌릴 수 없다.
     """
     pkg = HwpxPackage(data)
@@ -884,13 +887,19 @@ def restore(data: bytes, mapping) -> tuple[bytes, int]:
             continue
         queues.setdefault(m.masked, []).append(m.original)
         origins.setdefault(m.masked, set()).add(m.original)
+    sheet_origins: dict[str, set[str]] = {}
+    for m in getattr(mapping, "masks", []):
+        if m.masked and "*" in m.masked and m.masked not in queues:
+            sheet_origins.setdefault(m.masked, set()).add(m.original)
     values: list[tuple[str, str, str]] = []  # (종류, 찾을 글자, 고정 원래 값)
     for pseudo_name, (orig, _kind) in mapping.items():
         values.append(("pseudo", pseudo_name, orig))
     for masked in queues:
         values.append(("mask", masked, ""))
+    for masked, origs in sheet_origins.items():
+        values.append(("sheet", masked, next(iter(origs)) if len(origs) == 1 else ""))
     if not values:
-        return pkg.save(), 0
+        return pkg.save(), 0, 0
     alts = []
     for i, (kind, v, _o) in sorted(enumerate(values), key=lambda x: -len(x[1][1])):
         if kind == "pseudo":
@@ -898,7 +907,7 @@ def restore(data: bytes, mapping) -> tuple[bytes, int]:
         else:
             alts.append(f"(?P<v{i}>{re.escape(v)})")
     pat = re.compile("|".join(alts))
-    n = 0
+    n = skipped = 0
     for p in doc.paras:
         edits = []
         for idx, s, e in _find_all(pat, p.text):
@@ -910,10 +919,14 @@ def restore(data: bytes, mapping) -> tuple[bytes, int]:
                 elif len(origins[v]) == 1:
                     orig = next(iter(origins[v]))
                 else:
+                    skipped += 1
                     continue
+            elif kind == "sheet" and not orig:
+                skipped += 1
+                continue
             edits.append((s, e, orig))
         if edits:
             p.apply(edits)
             pkg.touch(p.part)
             n += len(edits)
-    return pkg.save(), n
+    return pkg.save(), n, skipped
