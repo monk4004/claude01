@@ -4,7 +4,7 @@
 ## 엑셀 개인정보 가리기 (xlsxmasker)
 
 엑셀(xlsx·xlsm)과 한글(hwpx) 파일 속 개인정보를 **내 PC 안에서만** 찾아 마스킹하거나 가명처리합니다. 원본 서식은 그대로 유지됩니다.
-웹 화면 위쪽의 **[엑셀] / [한글]** 탭으로 문서 종류를 고릅니다 (엑셀은 초록, 한글은 파랑).
+웹 화면 왼쪽의 **[엑셀] / [한글]** 으로 문서 종류를 고릅니다 (엑셀은 초록, 한글은 파랑).
 계획서: [docs/엑셀_개인정보_가리기_계획서.md](docs/엑셀_개인정보_가리기_계획서.md)
 
 ### 실행
@@ -68,3 +68,9 @@ python packaging/smoke_test.py dist/XlsxMasker.exe          # 실행 점검
 ```
 exe를 더블클릭하면 웹 화면이 열리고, 명령줄 기능도 `XlsxMasker.exe mask 명단.xlsx`처럼 그대로 쓸 수 있습니다.
 맥에서 올린 파일처럼 한글 파일명이 자모로 분리되어 들어와도 결과 파일명은 Windows 방식(NFC)으로 맞춥니다.
+
+### 디자인 참고
+화면 배치는 아래 Figma Community 시안을 참고해 코드로 새로 만들었습니다 (에셋 직접 사용 없음).
+- Design based on "Rorty: Wizard/Stepper Form" by NOGNOG (CC BY 4.0): 왼쪽 세로 단계 표시
+- Design based on "OWA: Wizard/Stepper + Table + Sidebar" by NOGNOG (CC BY 4.0): 사이드바, 필터·상태 배지가 있는 표
+- Design based on "PrivacyOS" (Figma Community, CC BY 4.0): 요약 카드, 위험도순 목록

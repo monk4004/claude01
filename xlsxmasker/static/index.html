@@ -6,129 +6,169 @@
 <title>개인정보 가리기 · 엑셀·한글</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡</text></svg>">
 <style>
+  /* 디자인 참고(CC BY 4.0): Rorty·OWA Wizard/Stepper(NOGNOG) — 왼쪽 단계 표시·표, PrivacyOS — 요약 카드·위험도순 목록 */
   :root {
-    --bg: #f4f6fa; --panel: #fff; --text: #191f28; --sub: #4e5968; --muted: #8b95a1; --line: #e5e8eb; --line2: #f2f4f6;
+    --bg: #f5f7fa; --panel: #fff; --text: #111827; --sub: #4b5563; --muted: #8a94a3; --line: #e4e7ec; --line2: #f2f4f7;
     --accent: #3182f6; --accent-d: #1b64da; --accent-w: #e8f3ff;
-    --red: #e5484d; --red-w: #fff0f0; --amber: #c27803; --amber-w: #fff7e6; --green: #12a150; --green-w: #e9f8ef;
-    --violet: #7c5cff; --violet-w: #f1edff;
-    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+    --red: #d92d20; --red-w: #fef3f2; --amber: #b54708; --amber-w: #fffaeb; --green: #079455; --green-w: #ecfdf3;
+    --violet: #6941c6; --violet-w: #f4f3ff;
+    --radius: 12px; --shadow: 0 1px 2px rgba(16,24,40,.05);
   }
   /* 문서 종류마다 색을 달리해 지금 어느 쪽에서 작업 중인지 바로 알 수 있게 (엑셀=초록, 한글=파랑) */
-  body.doc-xlsx { --accent: #1a8f4c; --accent-d: #12703a; --accent-w: #e6f5ec; }
-  body.doc-hwpx { --accent: #2f6fed; --accent-d: #1d54c4; --accent-w: #e8f0ff; }
+  body.doc-xlsx { --accent: #1a8f4c; --accent-d: #12703a; --accent-w: #e8f6ee; }
+  body.doc-hwpx { --accent: #2f6fed; --accent-d: #1d54c4; --accent-w: #ebf2ff; }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; }
+  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; display: flex; }
   button { font-family: inherit; }
   .hidden { display: none !important; }
 
-  /* 상단 */
-  header { background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
-  .bar { max-width: 1240px; margin: 0 auto; padding: 0 28px; height: 60px; display: flex; align-items: center; gap: 16px; }
-  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
-  .logo i { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; color: #fff; font-style: normal; font-size: 15px; }
-  .doctabs { display: flex; gap: 6px; margin-left: 8px; }
-  .doctab { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 6px 14px 6px 8px; display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--sub); text-align: left; line-height: 1.2; }
+  /* 왼쪽 사이드바: 문서 종류 · 작업 · 단계 */
+  aside { width: 252px; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 20px 16px 16px; gap: 22px; overflow: auto; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 0 4px; }
+  .logo i { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; color: #fff; font-style: normal; font-size: 15px; }
+  .sidelabel { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .4px; margin: 0 4px 8px; }
+  .doctabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .doctab { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--sub); text-align: left; line-height: 1.2; }
   .doctab small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
-  .doctab .dico { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px; background: #c3c9d2; }
+  .doctab .dico { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; background: #c3c9d2; flex: none; }
   .doctab.on { color: var(--text); border-color: var(--accent); background: var(--accent-w); box-shadow: 0 0 0 1px var(--accent) inset; }
   #doc-xlsx.on .dico { background: #1a8f4c; }
   #doc-hwpx.on .dico { background: #2f6fed; }
-  .pill { font-size: 12px; color: var(--green); background: var(--green-w); padding: 4px 10px; border-radius: 999px; }
-  .seg { margin-left: auto; display: flex; background: var(--line2); border-radius: 10px; padding: 3px; }
-  .seg button { border: 0; background: none; padding: 7px 16px; border-radius: 8px; font-size: 14px; color: var(--sub); cursor: pointer; }
-  .seg button.on { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .seg { display: flex; flex-direction: column; gap: 2px; }
+  .seg button { border: 0; background: none; padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--sub); cursor: pointer; text-align: left; display: flex; gap: 10px; align-items: center; }
+  .seg button:hover { background: var(--line2); }
+  .seg button.on { background: var(--line2); color: var(--text); font-weight: 700; }
+  .seg button span { width: 18px; text-align: center; }
+  .pill { margin-top: auto; font-size: 12px; color: var(--green); background: var(--green-w); padding: 8px 12px; border-radius: 10px; }
 
-  /* 단계 표시 */
-  .steps { max-width: 1240px; margin: 0 auto; padding: 0 28px 14px; display: flex; gap: 8px; }
-  .step { flex: 1; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; color: var(--muted); background: var(--line2); border: 0; text-align: left; cursor: default; font-size: 14px; }
-  .step b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #fff; font-size: 12px; flex: none; }
-  .step em { font-style: normal; }
-  .step small { display: block; font-size: 12px; color: inherit; opacity: .8; }
-  .step.on { background: var(--accent-w); color: var(--accent-d); font-weight: 600; }
-  .step.on b { background: var(--accent); color: #fff; }
+  /* 단계 표시 (세로 스텝퍼) */
+  .steps { display: flex; flex-direction: column; }
+  .step { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 8px 6px 18px; border: 0; background: none; text-align: left; cursor: default; color: var(--muted); font-size: 14px; border-radius: 10px; }
+  .step:last-child { padding-bottom: 8px; }
+  .step:not(:last-child)::before { content: ""; position: absolute; left: 19px; top: 36px; bottom: 2px; width: 2px; background: var(--line); border-radius: 2px; }
+  .step b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--line); font-size: 12px; flex: none; color: var(--muted); }
+  .step em { font-style: normal; display: block; font-weight: 600; margin-top: 3px; }
+  .step small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .step.on { color: var(--text); background: var(--accent-w); }
+  .step.on b { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.9); }
+  .step.on em { color: var(--accent-d); }
   .step.done { color: var(--sub); cursor: pointer; }
-  .step.done b { background: var(--green); color: #fff; }
+  .step.done:hover { background: var(--line2); }
+  .step.done b { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 0; }
+  .step.done b::after { content: "✓"; font-size: 13px; font-weight: 800; }
+  .step.done:not(:last-child)::before { background: var(--accent); }
 
+  .app { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   main { flex: 1; min-height: 0; overflow: auto; }
-  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 28px 32px; }
-  .card { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 28px 28px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px; }
   .card + .card { margin-top: 16px; }
   .card.hidden + .card { margin-top: 0; }
-  h2 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.2px; }
-  h3 { font-size: 16px; margin: 0 0 4px; }
-  .lead { color: var(--sub); margin: 0 0 20px; }
+  .kicker { font-size: 12px; font-weight: 700; color: var(--accent-d); margin: 0 0 2px; }
+  h2 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.3px; }
+  h3 { font-size: 15px; margin: 0; }
+  .lead { color: var(--sub); margin: 0 0 18px; }
   .muted { color: var(--muted); font-size: 13px; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .grow { flex: 1; }
+  .head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .head .lead { margin: 0; }
 
   /* 하단 진행 바 */
   footer { flex: none; background: var(--panel); border-top: 1px solid var(--line); }
-  footer .bar { height: 68px; }
-  .btn { border-radius: 10px; padding: 11px 20px; font-size: 15px; font-weight: 600; cursor: pointer; border: 0; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  footer .bar { max-width: 1180px; margin: 0 auto; padding: 0 28px; height: 64px; display: flex; align-items: center; gap: 12px; }
+  .btn { border-radius: 9px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
   .btn.primary { background: var(--accent); color: #fff; }
   .btn.primary:hover { background: var(--accent-d); }
-  .btn.ghost { background: var(--line2); color: var(--sub); }
-  .btn.ghost:hover { background: var(--line); }
+  .btn.ghost { background: #fff; color: var(--sub); border-color: var(--line); }
+  .btn.ghost:hover { background: var(--line2); }
   .btn.soft { background: var(--accent-w); color: var(--accent-d); }
-  .btn.sm { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+  .btn.violet { background: var(--violet-w); color: var(--violet); }
+  .btn.sm { padding: 6px 11px; font-size: 13px; border-radius: 8px; }
   .btn:disabled { opacity: .45; cursor: default; }
 
   /* 1단계 */
-  .drop { border: 2px dashed #c9d2dd; border-radius: var(--radius); padding: 56px 24px; text-align: center; cursor: pointer; transition: .15s; background: #fafbfc; }
+  .drop { border: 2px dashed #cdd5df; border-radius: var(--radius); padding: 64px 24px; text-align: center; cursor: pointer; transition: .15s; background: #fafbfc; }
   .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-w); }
-  .drop .ico { font-size: 40px; }
-  .drop strong { display: block; font-size: 18px; margin: 8px 0 4px; }
-  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
-  .flow div { background: var(--line2); border-radius: 12px; padding: 14px 16px; }
-  .flow b { color: var(--accent-d); font-size: 13px; }
-  .flow p { margin: 4px 0 0; color: var(--sub); font-size: 13px; }
+  .drop .ico { width: 56px; height: 56px; margin: 0 auto; border-radius: 14px; background: var(--accent-w); color: var(--accent-d); display: grid; place-items: center; font-size: 26px; }
+  .drop strong { display: block; font-size: 17px; margin: 14px 0 4px; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+  .facts div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--sub); }
+  .facts b { display: block; color: var(--text); font-size: 13px; }
 
-  /* 2단계: 시트 탭 */
-  .sumline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--line2); color: var(--sub); font-size: 13px; }
+  /* 요약 카드 (PrivacyOS 참고) */
+  .kpis { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kpi { min-width: 92px; border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; background: #fff; }
+  .kpi b { display: block; font-size: 18px; line-height: 1.2; }
+  .kpi span { font-size: 12px; color: var(--muted); }
+  .kpi.red b { color: var(--red); }
+  .kpi.amber b { color: var(--amber); }
+  .kpi.violet b { color: var(--violet); }
+  .kpi.green b { color: var(--green); }
+  .kpi.acc b { color: var(--accent-d); }
+  .kpi.file { max-width: 260px; }
+  .kpi.file b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0 1px; }
+
+  /* 2단계: 시트 탭 + 표 (OWA 참고) */
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--line2); color: var(--sub); font-size: 13px; }
   .chip.red { background: var(--red-w); color: var(--red); }
-  .sheettabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; border-bottom: 2px solid var(--line); }
-  .sheettab { flex: none; border: 0; background: none; padding: 10px 14px 9px; margin-bottom: -2px; border-bottom: 3px solid transparent; cursor: pointer; font-size: 14px; color: var(--sub); display: flex; align-items: center; gap: 8px; border-radius: 8px 8px 0 0; }
-  .sheettab:hover { background: var(--line2); }
-  .sheettab.on { color: var(--text); font-weight: 700; border-bottom-color: var(--accent); background: var(--accent-w); }
-  .sheettab .n { min-width: 20px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--line); color: var(--sub); }
-  .sheettab .n.hot { background: var(--red); color: #fff; }
+  .sheettabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+  .sheettab { flex: none; border: 0; background: none; padding: 9px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; cursor: pointer; font-size: 14px; color: var(--sub); display: flex; align-items: center; gap: 8px; }
+  .sheettab:hover { color: var(--text); }
+  .sheettab.on { color: var(--accent-d); font-weight: 700; border-bottom-color: var(--accent); }
+  .sheettab .n { min-width: 20px; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--line2); color: var(--sub); text-align: center; }
+  .sheettab .n.hot { background: var(--red-w); color: var(--red); }
   .sheettab .h { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; font-weight: 400; }
-  .sheethead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 0 10px; }
-  .sheethead .name { font-size: 16px; font-weight: 700; }
-  .tablebox { border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: calc(100vh - 470px); min-height: 200px; }
+  /* 필터 알약 (한글 항목, 표 위 보기 전환) */
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; border: 0; }
+  .filters .sheettab { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; margin: 0; font-size: 13px; background: #fff; }
+  .filters .sheettab.on { background: var(--accent-w); border-color: var(--accent); }
+  .sheethead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0 10px; }
+  .sheethead .name { font-size: 15px; font-weight: 700; }
+  .segmini { display: inline-flex; background: var(--line2); border-radius: 8px; padding: 2px; }
+  .segmini button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; font-size: 13px; color: var(--sub); cursor: pointer; }
+  .segmini button.on { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .tablebox { border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: calc(100vh - 400px); min-height: 160px; }
   table { width: 100%; border-collapse: separate; border-spacing: 0; }
   th { position: sticky; top: 0; z-index: 1; background: #f9fafb; font-size: 12px; color: var(--muted); font-weight: 600; text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 7px 12px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
+  tbody tr:hover td { background: #fafbfc; }
   tr:last-child td { border-bottom: 0; }
   td.col { font-family: Consolas, monospace; color: var(--muted); width: 40px; }
   tr.off td.dim { opacity: .45; }
   .why { font-size: 12px; color: var(--muted); }
-  td.reason { max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+  td.reason { max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
   .b-high { background: var(--red-w); color: var(--red); }
   .b-medium { background: var(--amber-w); color: var(--amber); }
-  .ex { font-size: 13px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .b-low { background: var(--line2); color: var(--sub); }
+  .sheet td:nth-child(2) { white-space: nowrap; }
+  .ex { font-size: 13px; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ex s { color: var(--muted); text-decoration-color: #c4c9d3; }
   .ex b { font-weight: 600; }
-  select, input[type=text], input[type=password], input[type=number] { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 13px; font-family: inherit; background: #fff; color: var(--text); }
+  select, input[type=text], input[type=password], input[type=number] { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-family: inherit; background: #fff; color: var(--text); }
   select:focus, input:focus { outline: 2px solid var(--accent-w); border-color: var(--accent); }
-  select.act { font-weight: 600; }
-  select.act[data-v=mask] { color: var(--accent-d); }
-  select.act[data-v=pseudo] { color: var(--violet); }
-  select.act[data-v=partial] { color: var(--amber); }
-  select.act[data-v=clear] { color: var(--red); }
-  select.act[data-v=keep] { color: var(--muted); }
-  .legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 14px; }
-  .legend div { border-radius: 10px; padding: 10px 12px; background: var(--line2); font-size: 12px; color: var(--sub); }
+  /* 처리 방법은 상태 배지처럼 색 알약으로 */
+  select.act { font-weight: 700; border-radius: 999px; padding: 5px 26px 5px 12px; border-color: transparent; appearance: none; -webkit-appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23667085' stroke-width='1.6' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; }
+  select.act[data-v=mask] { color: var(--accent-d); background-color: var(--accent-w); }
+  select.act[data-v=pseudo] { color: var(--violet); background-color: var(--violet-w); }
+  select.act[data-v=partial] { color: var(--amber); background-color: var(--amber-w); }
+  select.act[data-v=clear] { color: var(--red); background-color: var(--red-w); }
+  select.act[data-v=keep] { color: var(--muted); background-color: var(--line2); }
+  select.cat { width: 112px; border-color: transparent; background: transparent; padding-left: 4px; color: var(--sub); }
+  select.cat:hover { border-color: var(--line); background: #fff; }
+  .legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 12px; }
+  .legend div { border-radius: 10px; padding: 10px 12px; border: 1px solid var(--line); font-size: 12px; color: var(--sub); }
   .legend b { display: block; font-size: 13px; margin-bottom: 2px; }
-  .legend code { font-family: inherit; background: #fff; padding: 0 4px; border-radius: 4px; }
-  .llmtip { border-radius: 10px; background: var(--violet-w); color: #4b3aa8; padding: 10px 14px; font-size: 13px; margin: 0 0 12px; }
-  .batchbox { flex-basis: 100%; border: 1px solid #b9dfc8; background: #f3fbf6; border-radius: 12px; padding: 10px 14px; font-size: 13px; color: var(--sub); }
-  .batchbox .files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .legend code { font-family: inherit; background: var(--line2); padding: 0 4px; border-radius: 4px; }
+  .llmtip { display: flex; align-items: center; gap: 8px; border-radius: 10px; background: var(--violet-w); color: #4b3aa8; padding: 7px 8px 7px 12px; font-size: 13px; margin: 0 0 12px; }
+  .batchbox { border: 1px solid var(--line); background: #fafbfc; border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--sub); margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .batchbox .files { display: flex; flex-wrap: wrap; gap: 4px; }
   .batchbox .warnfile { background: var(--amber-w); color: var(--amber); }
-  .batchbox .warnline { margin-top: 6px; color: var(--amber); }
+  .batchbox .warnline { flex-basis: 100%; color: var(--amber); }
   .distinct { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--violet-w); font-size: 13px; color: var(--sub); }
   .distinct > label:first-child { font-weight: 600; color: #4b3aa8; }
   .distinct .dcols { display: contents; }
@@ -137,118 +177,151 @@
   .linkbtn { background: none; border: 0; color: var(--accent-d); cursor: pointer; font-size: 13px; padding: 0; }
   .empty { padding: 28px; text-align: center; color: var(--muted); }
 
-  /* 3단계: 숨은 정보 */
-  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .opt { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; gap: 14px; }
-  .opt.on { border-color: #b9d6fd; background: #fbfdff; }
-  .opt .txt { flex: 1; }
-  .opt p { margin: 4px 0 0; color: var(--sub); font-size: 13px; }
-  .opt .eg { margin-top: 8px; background: var(--line2); border-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--sub); }
+  /* 3단계: 숨은 정보 — 위험도순 목록 (PrivacyOS 참고) */
+  .opts { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .opt { display: grid; grid-template-columns: 64px minmax(0, 1.1fr) minmax(0, 1fr) 230px; gap: 16px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line2); }
+  .opt:first-child { border-top: 0; }
+  .opt:not(.on) { background: #fafbfc; }
+  .opt:not(.on) .txt, .opt:not(.on) .eg { opacity: .55; }
+  .opt .risk { justify-self: start; }
+  .opt p { margin: 2px 0 0; color: var(--sub); font-size: 13px; }
+  .opt .eg { font-size: 12px; color: var(--sub); line-height: 1.6; }
   .opt .eg b { color: var(--text); }
   .opt .eg s { color: var(--red); }
   .opt .eg ins { color: var(--green); text-decoration: none; font-weight: 600; }
-  .opt .note { margin-top: 6px; font-size: 12px; color: var(--amber); }
+  .opt .note { margin-top: 2px; font-size: 12px; color: var(--amber); }
+  .opt .ctl { justify-self: end; display: flex; align-items: center; gap: 8px; }
+  .opt .ctl .st { font-size: 12px; color: var(--muted); }
   .tag { font-size: 11px; font-weight: 700; color: var(--accent-d); background: var(--accent-w); padding: 1px 6px; border-radius: 5px; margin-left: 6px; vertical-align: 1px; }
-  .switch { position: relative; width: 42px; height: 24px; flex: none; }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
   .switch input { opacity: 0; width: 0; height: 0; }
-  .switch span { position: absolute; inset: 0; background: #d1d6db; border-radius: 999px; cursor: pointer; transition: .15s; }
-  .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch span { position: absolute; inset: 0; background: #d0d5dd; border-radius: 999px; cursor: pointer; transition: .15s; }
+  .switch span::after { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
   .switch input:checked + span { background: var(--accent); }
   .switch input:checked + span::after { transform: translateX(18px); }
-  .radios { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-  .radios label { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; display: flex; gap: 6px; align-items: center; background: #fff; }
-  .radios label:has(input:checked) { border-color: var(--accent); color: var(--accent-d); font-weight: 600; }
-  .always { margin-top: 12px; border-radius: 12px; background: var(--green-w); color: #0b7a3b; padding: 12px 16px; font-size: 13px; }
+  .radios { display: inline-flex; background: var(--line2); border-radius: 8px; padding: 2px; }
+  .radios label { border-radius: 6px; padding: 4px 10px; font-size: 13px; cursor: pointer; color: var(--sub); white-space: nowrap; }
+  .radios input { display: none; }
+  .radios label:has(input:checked) { background: #fff; color: var(--accent-d); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .always { margin-top: 12px; border-radius: 10px; background: var(--green-w); color: #067647; padding: 10px 14px; font-size: 13px; }
 
   /* 4단계 */
-  .grid2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
-  .stat { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
-  .stat div { flex: 1; min-width: 110px; background: var(--line2); border-radius: 12px; padding: 12px 14px; }
-  .stat b { display: block; font-size: 22px; }
-  .stat span { font-size: 12px; color: var(--sub); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr); gap: 16px; align-items: start; }
+  .stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
+  .stat div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 22px; line-height: 1.2; }
+  .stat span { font-size: 12px; color: var(--muted); }
   .cmp td, .cmp th { font-size: 13px; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
   .cmp .before { color: var(--muted); text-decoration: line-through; text-decoration-color: #c4c9d3; font-size: 12px; }
   .cmp .after { font-weight: 600; }
   .field { margin-top: 14px; }
   .field label { display: block; font-weight: 600; margin-bottom: 4px; }
-  .field .row input { flex: 1; min-width: 140px; }
-  .msg { padding: 12px 14px; border-radius: 10px; margin: 10px 0 0; font-size: 13px; }
-  .msg.ok { background: var(--green-w); color: #0b7a3b; }
+  .field .row input { flex: 1; min-width: 120px; }
+  .msg { padding: 10px 14px; border-radius: 10px; margin: 10px 0 0; font-size: 13px; }
+  .msg.ok { background: var(--green-w); color: #067647; }
   .msg.warn { background: var(--amber-w); color: var(--amber); }
   .msg.err { background: var(--red-w); color: var(--red); }
-  .result-hero { text-align: center; padding: 8px 0 4px; }
-  .result-hero .big { font-size: 40px; }
-  .downloads { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 16px 0 4px; }
-  .next { margin-top: 16px; border: 1px solid #d9ccff; background: var(--violet-w); border-radius: 12px; padding: 14px 16px; font-size: 13px; color: #4b3aa8; }
-  .next ol { margin: 6px 0 0; padding-left: 18px; }
+  .result-hero { display: flex; align-items: center; gap: 12px; }
+  .result-hero .big { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 800; flex: none; }
+  .result-hero .big.ok { background: var(--green-w); color: var(--green); }
+  .result-hero .big.warn { background: var(--amber-w); color: var(--amber); }
+  .result-hero h2 { margin: 0; }
+  .sumgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 14px 0 0; }
+  .sumgrid div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .sumgrid b { display: block; font-size: 18px; line-height: 1.25; }
+  .sumgrid span { font-size: 12px; color: var(--muted); }
+  .sumgrid .zero b { color: var(--muted); }
+  .sumgrid .main b { color: var(--accent-d); }
+  .sumgrid .bad b { color: var(--amber); }
+  .downloads { display: grid; gap: 8px; margin: 16px 0 4px; }
+  .downloads .btn { justify-content: center; }
+  .next { margin-top: 12px; border: 1px solid #d9d6fe; background: var(--violet-w); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #4b3aa8; }
 
-  /* 복원 */
-  .howto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
-  .howto div { border-radius: 12px; padding: 16px; background: var(--line2); position: relative; }
-  .howto .num { width: 26px; height: 26px; border-radius: 50%; background: var(--violet); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; margin-bottom: 8px; }
-  .howto p { margin: 4px 0 0; font-size: 13px; color: var(--sub); }
+  /* 복원: 가로 단계 */
+  .howto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-bottom: 18px; }
+  .howto > div { position: relative; padding: 0 18px 0 0; }
+  .howto > div:not(:last-child)::after { content: ""; position: absolute; top: 13px; left: 36px; right: 14px; height: 2px; background: var(--line); }
+  .howto .num { width: 28px; height: 28px; border-radius: 50%; background: var(--violet); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; margin-bottom: 8px; position: relative; z-index: 1; }
+  .howto p { margin: 2px 0 0; font-size: 13px; color: var(--sub); }
   .howto .file { display: inline-block; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 12px; margin-top: 6px; }
   .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .slot { border: 2px dashed #c9d2dd; border-radius: 12px; padding: 18px; cursor: pointer; text-align: center; background: #fafbfc; }
+  .slot { border: 2px dashed #cdd5df; border-radius: 12px; padding: 18px; cursor: pointer; text-align: center; background: #fafbfc; }
   .slot:hover, .slot.over { border-color: var(--violet); background: var(--violet-w); }
   .slot.has { border-style: solid; border-color: var(--green); background: var(--green-w); }
   .slot b { display: block; }
   .slot .fname { font-size: 13px; color: var(--sub); margin-top: 4px; word-break: break-all; }
 
   /* 한글 문서 화면 */
-  .hwpnote { margin-top: 16px; border-radius: 12px; background: var(--amber-w); color: #7a4b00; padding: 12px 16px; font-size: 13px; }
+  .hwpnote { margin-top: 14px; border-radius: 10px; background: var(--amber-w); color: #7a4b00; padding: 10px 14px; font-size: 13px; }
   .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 0 10px; }
-  .addterm { display: flex; gap: 6px; align-items: center; background: var(--line2); border-radius: 10px; padding: 5px 6px 5px 10px; }
-  .addterm input { width: 200px; }
-  .places { display: flex; gap: 4px; flex-wrap: wrap; max-width: 240px; }
+  .addterm { display: flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 4px 4px 4px 10px; }
+  .addterm input { width: 190px; }
+  .places { display: flex; gap: 4px; flex-wrap: wrap; max-width: 190px; }
   .place { font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--line2); color: var(--sub); white-space: nowrap; }
   .place.more { background: none; color: var(--muted); }
-  .ctx { font-size: 12px; color: var(--muted); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctx { font-size: 12px; color: var(--muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ctx mark { background: #fff1b8; color: var(--text); padding: 0 2px; border-radius: 3px; }
   td.val { font-weight: 600; white-space: nowrap; }
   td.chk { width: 36px; }
   .src { font-size: 11px; color: var(--muted); font-weight: 400; }
   tr.off td.val, tr.off .ctx, tr.off .ex, tr.off .places { opacity: .45; }
   .cmp mark { background: var(--red-w); color: var(--red); text-decoration: line-through; padding: 0 1px; border-radius: 3px; }
-  .cmp ins { background: var(--green-w); color: #0b7a3b; text-decoration: none; font-weight: 700; padding: 0 2px; border-radius: 3px; }
+  .cmp ins { background: var(--green-w); color: #067647; text-decoration: none; font-weight: 700; padding: 0 2px; border-radius: 3px; }
   .cmp td.para { white-space: normal; max-width: 420px; line-height: 1.6; }
-  .optcount { font-size: 11px; font-weight: 600; color: var(--sub); background: var(--line2); padding: 1px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
+  .optcount { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--line2); padding: 1px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
   .optcount.has { color: var(--red); background: var(--red-w); }
-  .warnbox { margin-top: 12px; border-radius: 12px; background: var(--amber-w); color: #7a4b00; padding: 12px 16px; font-size: 13px; }
+  .warnbox { margin-top: 12px; border-radius: 10px; background: var(--amber-w); color: #7a4b00; padding: 10px 14px; font-size: 13px; }
 
   .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   dialog { border: 0; border-radius: var(--radius); padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,.2); min-width: 340px; }
   dialog::backdrop { background: rgba(0,0,0,.3); }
-  #gone { position: fixed; inset: 0; background: rgba(244,246,250,.95); display: grid; place-items: center; z-index: 10; text-align: center; }
-  @media (max-width: 900px) {
-    .flow, .legend, .howto { grid-template-columns: 1fr 1fr; }
-    .opts, .grid2, .slots { grid-template-columns: 1fr; }
-    .step small { display: none; }
+  #gone { position: fixed; inset: 0; background: rgba(245,247,250,.95); display: grid; place-items: center; z-index: 10; text-align: center; }
+  @media (max-width: 1000px) {
+    .opt { grid-template-columns: 64px 1fr; }
+    .opt .eg, .opt .ctl { grid-column: 2; justify-self: start; }
+    .legend, .facts { grid-template-columns: 1fr 1fr; }
+    .grid2, .slots, .howto { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    body { flex-direction: column; }
+    aside { width: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 14px; gap: 10px; }
+    .sidelabel, .pill, .step small { display: none; }
+    .steps { flex-direction: row; }
+    .step::before { display: none; }
   }
 </style>
 </head>
 <body class="doc-xlsx">
-<header>
-  <div class="bar">
-    <div class="logo"><i>🛡</i>개인정보 가리기</div>
+<aside>
+  <div class="logo"><i>🛡</i>개인정보 가리기</div>
+  <div>
+    <div class="sidelabel">문서 종류</div>
     <div class="doctabs" role="tablist" aria-label="문서 종류">
       <button id="doc-xlsx" class="doctab on" onclick="showDoc('xlsx')" title="엑셀 파일"><span class="dico">X</span><span>엑셀<small>xlsx · xlsm</small></span></button>
       <button id="doc-hwpx" class="doctab" onclick="showDoc('hwpx')" title="한글 문서"><span class="dico">한</span><span>한글<small>hwpx</small></span></button>
     </div>
-    <span class="pill">🔒 PC 밖으로 전송 없음</span>
+  </div>
+  <div>
+    <div class="sidelabel">작업</div>
     <div class="seg">
-      <button id="mode-mask" class="on" onclick="showMode('mask')">개인정보 가리기</button>
-      <button id="mode-restore" onclick="showMode('restore')">원래 값으로 되돌리기</button>
+      <button id="mode-mask" class="on" onclick="showMode('mask')"><span>▣</span>개인정보 가리기</button>
+      <button id="mode-restore" onclick="showMode('restore')"><span>↺</span>원래 값으로 되돌리기</button>
     </div>
   </div>
-  <nav class="steps" id="steps">
-    <button class="step on" data-step="1"><b>1</b><span><em>파일 선택</em><small>xlsx 올리기</small></span></button>
-    <button class="step" data-step="2"><b>2</b><span><em>가릴 열 고르기</em><small>시트별로 확인</small></span></button>
-    <button class="step" data-step="3"><b>3</b><span><em>숨은 정보 정리</em><small>메모·속성·피벗 등</small></span></button>
-    <button class="step" data-step="4"><b>4</b><span><em>확인하고 저장</em><small>미리보기·재검사</small></span></button>
-  </nav>
-</header>
+  <div id="steps-box">
+    <div class="sidelabel">단계</div>
+    <nav class="steps" id="steps">
+      <button class="step on" data-step="1"><b>1</b><span><em>파일 선택</em><small>xlsx 올리기</small></span></button>
+      <button class="step" data-step="2"><b>2</b><span><em>가릴 열 고르기</em><small>시트별로 확인</small></span></button>
+      <button class="step" data-step="3"><b>3</b><span><em>숨은 정보 정리</em><small>메모·속성·피벗 등</small></span></button>
+      <button class="step" data-step="4"><b>4</b><span><em>확인하고 저장</em><small>미리보기·재검사</small></span></button>
+    </nav>
+  </div>
+  <span class="pill">🔒 PC 밖으로 전송 없음</span>
+</aside>
+
+<div class="app">
 
 <main id="main">
 <div class="wrap">
@@ -259,31 +332,25 @@
     <h2>엑셀 파일 선택</h2>
     <p class="lead">숨긴 시트·행·열까지 검사합니다. 원본은 바뀌지 않습니다.</p>
     <div class="drop" id="drop">
-      <div class="ico">📄</div>
+      <div class="ico">⇪</div>
       <strong>파일을 끌어다 놓거나 클릭해서 선택</strong>
       <span class="muted" style="display:block;margin-bottom:4px">같은 형식 파일 여러 개 선택 가능 (첫 파일 설정을 모두에 적용)</span>
       <span class="muted">.xlsx · .xlsm · 최대 50MB · 암호 파일 지원</span>
     </div>
     <input type="file" id="file" accept=".xlsx,.xlsm" class="hidden" multiple>
     <div id="upload-msg"></div>
-    <div class="flow">
-      <div><b>1. 파일 선택</b><p>올리면 바로 검사</p></div>
-      <div><b>2. 가릴 열 고르기</b><p>시트별 추천 확인</p></div>
-      <div><b>3. 숨은 정보 정리</b><p>메모·작성자 등</p></div>
-      <div><b>4. 확인하고 저장</b><p>미리보기·재검사</p></div>
-    </div>
   </div>
 </section>
 
 <!-- ───── 2단계 ───── -->
 <section id="s2" class="hidden">
   <div class="card">
-    <div class="row" style="align-items:flex-start">
+    <div class="head">
       <div class="grow">
         <h2>가릴 열 확인</h2>
-        <p class="lead" style="margin-bottom:12px">추천값이 적용돼 있습니다. 필요한 곳만 바꾸세요.</p>
+        <p class="lead">추천값이 적용돼 있습니다. 필요한 곳만 바꾸세요. <button class="linkbtn" onclick="toggleLegend()" id="legend-btn">처리 방법 설명 보기 ▾</button></p>
       </div>
-      <button class="linkbtn" onclick="toggleLegend()" id="legend-btn">처리 방법 설명 보기 ▾</button>
+      <div class="kpis" id="sumline"></div>
     </div>
     <div class="legend hidden" id="legend">
       <div><b style="color:var(--accent-d)">마스킹</b>일부를 *로<br><code>홍길동 → 홍*동</code></div>
@@ -292,9 +359,9 @@
       <div><b style="color:var(--red)">비우기</b>셀 내용 삭제<br><code>홍길동 → (빈칸)</code></div>
       <div><b style="color:var(--muted)">그대로</b>변경 없음</div>
     </div>
-    <div class="llmtip">💡 LLM에 넘길 파일은 <b style="color:var(--violet)">가명</b> 권장. *마스킹(홍*동)은 LLM이 쓴 새 문서에서 복원하기 어렵습니다.
-      <button class="btn soft sm" onclick="allToPseudo()" style="background:var(--violet-w);color:var(--violet);margin-left:6px">마스킹 열 → 모두 가명</button></div>
-    <div class="sumline" id="sumline"></div>
+    <div class="llmtip"><span class="grow">💡 LLM에 넘길 파일은 <b>가명</b> 권장. 마스킹(홍*동)은 LLM이 쓴 새 문서에서 복원하기 어렵습니다.</span>
+      <button class="btn violet sm" onclick="allToPseudo()" style="background:#fff">마스킹 열 → 모두 가명</button></div>
+    <div id="batch"></div>
     <div class="sheettabs" id="sheettabs"></div>
     <div id="sheets"></div>
   </div>
@@ -303,61 +370,48 @@
 <!-- ───── 3단계 ───── -->
 <section id="s3" class="hidden">
   <div class="card">
-    <h2>숨은 정보 정리</h2>
-    <p class="lead">셀을 가려도 아래 위치에는 원래 값이 남을 수 있습니다. 모두 켜 두기를 권장합니다.</p>
+    <div class="head">
+      <div class="grow">
+        <h2>숨은 정보 정리</h2>
+        <p class="lead">셀을 가려도 아래 위치에는 원래 값이 남을 수 있습니다. 위험도순. 모두 켜 두기를 권장합니다.</p>
+      </div>
+    </div>
     <div class="opts">
       <div class="opt on" data-opt="comments">
-        <div class="txt">
-          <h3>셀 메모<span class="tag">권장: 삭제</span></h3>
-          <p>메모 내용과 <b>작성자 이름</b>이 남습니다.</p>
-          <div class="eg">예: 메모 <b>“김민수: 보호자 010-9876-5432로 연락함”</b></div>
-          <div class="radios">
-            <label><input type="radio" name="opt-comments" value="delete" checked> 모두 삭제</label>
-            <label><input type="radio" name="opt-comments" value="mask"> 남기고 개인정보·작성자만 가림</label>
-          </div>
-        </div>
-      </div>
-      <div class="opt on" data-opt="doc_props">
-        <label class="switch"><input type="checkbox" id="opt-doc_props" checked><span></span></label>
-        <div class="txt">
-          <h3>문서 정보의 이름</h3>
-          <p><b>파일 → 정보</b>의 만든 사람, 수정한 사람, 회사 이름.</p>
-          <div class="eg">예: 만든 이 <s>홍길동</s> → <ins>(지움)</ins>, 회사 <s>○○구청 복지과</s> → <ins>(지움)</ins></div>
-        </div>
-      </div>
-      <div class="opt on" data-opt="formula_cache">
-        <label class="switch"><input type="checkbox" id="opt-formula_cache" checked><span></span></label>
-        <div class="txt">
-          <h3>수식의 저장된 계산 결과</h3>
-          <p>수식의 마지막 계산 결과가 파일에 따로 저장돼 원래 값이 남습니다.</p>
-          <div class="eg">예: 수식 셀 저장값 <s>홍길동 010-1234-5678</s> → <ins>(지움)</ins></div>
-          <div class="note">엑셀에서 열면 다시 계산됩니다.</div>
-        </div>
+        <span class="badge b-high risk">위험 높음</span>
+        <div class="txt"><h3>셀 메모<span class="tag">권장: 삭제</span></h3><p>메모 내용과 <b>작성자 이름</b>이 남습니다.</p></div>
+        <div class="eg">예: 메모 <b>“김민수: 보호자 010-9876-5432로 연락함”</b></div>
+        <div class="ctl"><div class="radios"><label><input type="radio" name="opt-comments" value="delete" checked>삭제</label><label><input type="radio" name="opt-comments" value="mask">개인정보만 가림</label></div></div>
       </div>
       <div class="opt on" data-opt="pivot">
-        <label class="switch"><input type="checkbox" id="opt-pivot" checked><span></span></label>
-        <div class="txt">
-          <h3>피벗 테이블 속 원본 사본</h3>
-          <p>피벗은 원본 표 사본을 저장합니다. 숫자를 <b>더블클릭하면 원래 명단이 나옵니다.</b></p>
-          <div class="eg">예: ‘합계 3명’ 더블클릭 → <s>홍길동, 김민수, 이영희</s></div>
-          <div class="note">삭제 후 피벗은 ‘새로 고침’ 필요.</div>
-        </div>
+        <span class="badge b-high risk">위험 높음</span>
+        <div class="txt"><h3>피벗 테이블 속 원본 사본</h3><p>숫자를 <b>더블클릭하면 원래 명단</b>이 나옵니다.</p><div class="note">삭제 후 피벗은 ‘새로 고침’ 필요</div></div>
+        <div class="eg">예: ‘합계 3명’ 더블클릭 → <s>홍길동, 김민수, 이영희</s></div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="opt-pivot" checked><span></span></label></div>
+      </div>
+      <div class="opt on" data-opt="formula_cache">
+        <span class="badge b-medium risk">중간</span>
+        <div class="txt"><h3>수식의 저장된 계산 결과</h3><p>마지막 계산 결과가 따로 저장돼 원래 값이 남습니다.</p><div class="note">엑셀에서 열면 다시 계산됩니다</div></div>
+        <div class="eg">예: 저장값 <s>홍길동 010-1234-5678</s> → <ins>(지움)</ins></div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="opt-formula_cache" checked><span></span></label></div>
       </div>
       <div class="opt on" data-opt="charts">
-        <label class="switch"><input type="checkbox" id="opt-charts" checked><span></span></label>
-        <div class="txt">
-          <h3>차트·도형 안의 글자</h3>
-          <p>범례·축 이름·텍스트 상자에 셀 값이 따로 저장됩니다.</p>
-          <div class="eg">예: 차트 범례 <s>홍길동</s> → <ins>홍*동</ins>, 도형 ‘담당 <s>김민수</s>’ → ‘담당 <ins>김*수</ins>’</div>
-        </div>
+        <span class="badge b-medium risk">중간</span>
+        <div class="txt"><h3>차트·도형 안의 글자</h3><p>범례·축 이름·텍스트 상자에 셀 값이 따로 저장됩니다.</p></div>
+        <div class="eg">예: 범례 <s>홍길동</s> → <ins>홍*동</ins>, 도형 ‘담당 <s>김민수</s>’ → ‘담당 <ins>김*수</ins>’</div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="opt-charts" checked><span></span></label></div>
+      </div>
+      <div class="opt on" data-opt="doc_props">
+        <span class="badge b-medium risk">중간</span>
+        <div class="txt"><h3>문서 정보의 이름</h3><p><b>파일 → 정보</b>의 만든 사람, 수정한 사람, 회사.</p></div>
+        <div class="eg">예: 만든 이 <s>홍길동</s> → <ins>(지움)</ins>, 회사 <s>○○구청 복지과</s> → <ins>(지움)</ins></div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="opt-doc_props" checked><span></span></label></div>
       </div>
       <div class="opt on" data-opt="hyperlinks">
-        <label class="switch"><input type="checkbox" id="opt-hyperlinks" checked><span></span></label>
-        <div class="txt">
-          <h3>이메일 링크 주소</h3>
-          <p>mailto 링크 주소는 셀 글자와 따로 저장됩니다.</p>
-          <div class="eg">예: 링크 <s>mailto:hong@example.com</s> → <ins>mailto:ho***@example.com</ins></div>
-        </div>
+        <span class="badge b-low risk">낮음</span>
+        <div class="txt"><h3>이메일 링크 주소</h3><p>mailto 주소는 셀 글자와 따로 저장됩니다.</p></div>
+        <div class="eg">예: <s>mailto:hong@example.com</s> → <ins>mailto:ho***@example.com</ins></div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="opt-hyperlinks" checked><span></span></label></div>
       </div>
     </div>
     <div class="always">✔ 숨긴 시트·행·열은 항상 함께 처리합니다.</div>
@@ -405,39 +459,32 @@
     <h2>한글 문서 선택</h2>
     <p class="lead">본문·표·머리말·각주·메모까지 검사합니다. 서식은 유지되고 원본은 바뀌지 않습니다.</p>
     <div class="drop" id="hdrop">
-      <div class="ico">📝</div>
+      <div class="ico">⇪</div>
       <strong>파일을 끌어다 놓거나 클릭해서 선택</strong>
       <span class="muted">.hwpx · 최대 50MB</span>
     </div>
     <input type="file" id="hfile" accept=".hwpx,.hwp" class="hidden">
     <div id="hupload-msg"></div>
     <div class="hwpnote"><b>.hwp는 지원하지 않습니다.</b> 한글에서 [파일 → 다른 이름으로 저장하기] → 형식 ‘한글 표준 문서(*.hwpx)’로 저장 후 사용하세요.</div>
-    <div class="flow">
-      <div><b>1. 파일 선택</b><p>올리면 바로 검사</p></div>
-      <div><b>2. 찾은 개인정보 확인</b><p>항목별 확인, 직접 추가</p></div>
-      <div><b>3. 숨은 정보 정리</b><p>메모·문서 정보·미리보기</p></div>
-      <div><b>4. 확인하고 저장</b><p>미리보기·재검사</p></div>
-    </div>
   </div>
 </section>
 
 <!-- ───── 한글 2단계 ───── -->
 <section id="h2" class="hidden">
   <div class="card">
-    <div class="row" style="align-items:flex-start">
+    <div class="head">
       <div class="grow">
         <h2>찾은 개인정보 확인</h2>
-        <p class="lead" style="margin-bottom:12px">같은 값은 한 줄로 묶어 모두 가립니다. 제외할 줄은 체크를 끄세요.</p>
+        <p class="lead">같은 값은 한 줄로 묶어 모두 가립니다. 제외할 줄은 체크를 끄세요. <button class="linkbtn" onclick="toggleLegend('hlegend', this)">처리 방법 설명 보기 ▾</button></p>
       </div>
-      <button class="linkbtn" onclick="toggleLegend('hlegend', this)">처리 방법 설명 보기 ▾</button>
+      <div class="kpis" id="hsum"></div>
     </div>
     <div class="legend hidden" id="hlegend" style="grid-template-columns:repeat(3,1fr)">
       <div><b style="color:var(--accent-d)">마스킹</b>일부를 *로<br><code>홍길동 씨가 → 홍*동 씨가</code></div>
       <div><b style="color:var(--violet)">가명</b>번호 붙은 이름으로 (LLM 작업에 적합)<br><code>홍길동 씨가 → 성명001 씨가</code></div>
       <div><b style="color:var(--red)">지우기</b>글자 삭제 (복원 불가)<br><code>홍길동 씨가 → 씨가</code></div>
     </div>
-    <div class="sumline" id="hsum"></div>
-    <div class="sheettabs" id="hcats"></div>
+    <div class="sheettabs filters" id="hcats"></div>
     <div class="toolbar">
       <span class="muted">보이는 줄 일괄</span>
       <select id="hbulk"><option value="mask">마스킹</option><option value="pseudo">가명</option><option value="clear">지우기</option></select>
@@ -451,7 +498,7 @@
       </form>
     </div>
     <div id="hadd-msg"></div>
-    <div class="tablebox" style="max-height:calc(100vh - 500px)"><table>
+    <div class="tablebox" style="max-height:calc(100vh - 360px)"><table>
       <thead><tr><th><input type="checkbox" id="hall" checked onchange="hCheckAll(this.checked)" title="보이는 줄 모두 켜기/끄기"></th><th>찾은 값</th><th>항목</th><th>나온 곳</th><th>문장 속 모습</th><th>처리 방법</th><th>결과 예시</th></tr></thead>
       <tbody id="hrows"></tbody>
     </table><div class="empty hidden" id="hempty">찾은 개인정보가 없습니다. 필요하면 ‘직접 추가’를 쓰세요.</div></div>
@@ -461,52 +508,42 @@
 <!-- ───── 한글 3단계 ───── -->
 <section id="h3" class="hidden">
   <div class="card">
-    <h2>숨은 정보 정리</h2>
-    <p class="lead">본문을 가려도 아래 위치에는 원래 내용이 남을 수 있습니다. 모두 켜 두기를 권장합니다.</p>
+    <div class="head">
+      <div class="grow">
+        <h2>숨은 정보 정리</h2>
+        <p class="lead">본문을 가려도 아래 위치에는 원래 내용이 남을 수 있습니다. 위험도순. 모두 켜 두기를 권장합니다.</p>
+      </div>
+    </div>
     <div class="opts">
       <div class="opt on">
-        <div class="txt">
-          <h3>메모<span class="tag">권장: 삭제</span><span class="optcount" id="hc-memos"></span></h3>
-          <p>메모 내용과 <b>작성자 이름</b>이 남습니다.</p>
-          <div class="eg">예: 메모 <b>“보호자 이순자 010-7777-8888 통화”</b> · 작성자 <b>이감사</b></div>
-          <div class="radios">
-            <label><input type="radio" name="hopt-memos" value="delete" checked> 모두 삭제</label>
-            <label><input type="radio" name="hopt-memos" value="mask"> 남기고 개인정보·작성자만 가림</label>
-          </div>
-        </div>
+        <span class="badge b-high risk">위험 높음</span>
+        <div class="txt"><h3>메모<span class="optcount" id="hc-memos"></span></h3><p>메모 내용과 <b>작성자 이름</b>이 남습니다.</p></div>
+        <div class="eg">예: <b>“보호자 이순자 010-7777-8888 통화”</b> · 작성자 <b>이감사</b></div>
+        <div class="ctl"><div class="radios"><label><input type="radio" name="hopt-memos" value="delete" checked>삭제</label><label><input type="radio" name="hopt-memos" value="mask">개인정보만 가림</label></div></div>
       </div>
       <div class="opt on">
-        <label class="switch"><input type="checkbox" id="hopt-doc_props" checked><span></span></label>
-        <div class="txt">
-          <h3>문서 정보의 이름<span class="optcount" id="hc-authors"></span></h3>
-          <p><b>[파일 → 문서 정보]</b>의 지은이·마지막 저장한 사람. 제목·설명 속 개인정보도 가립니다.</p>
-          <div class="eg">예: 지은이 <s>홍길동</s> → <ins>(지움)</ins>, 제목 ‘<s>홍길동</s> 상담 기록’ → ‘<ins>홍*동</ins> 상담 기록’</div>
-        </div>
+        <span class="badge b-high risk">위험 높음</span>
+        <div class="txt"><h3>미리보기 그림·글자<span class="optcount" id="hc-preview"></span></h3><p>탐색기에 보이는 <b>첫 쪽 미리보기</b>가 따로 저장됩니다.</p><div class="note">한글에서 다시 저장하면 새로 만들어집니다</div></div>
+        <div class="eg">예: 그림 <s>홍길동 신청서 첫 쪽</s> → <ins>빈 그림</ins>, 글자 <s>010-1234-5678</s> → <ins>010-****-56**</ins></div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="hopt-preview" checked><span></span></label></div>
       </div>
       <div class="opt on">
-        <label class="switch"><input type="checkbox" id="hopt-preview" checked><span></span></label>
-        <div class="txt">
-          <h3>미리보기 그림·글자<span class="optcount" id="hc-preview"></span></h3>
-          <p>탐색기·불러오기 창의 <b>첫 쪽 미리보기</b>가 파일에 따로 저장돼 원래 내용이 보일 수 있습니다.</p>
-          <div class="eg">예: 미리보기 그림 <s>홍길동 신청서 첫 쪽</s> → <ins>빈 그림</ins>, 미리보기 글자 <s>010-1234-5678</s> → <ins>010-****-56**</ins></div>
-          <div class="note">한글에서 다시 저장하면 미리보기가 새로 만들어집니다.</div>
-        </div>
+        <span class="badge b-medium risk">중간</span>
+        <div class="txt"><h3>문서 정보의 이름<span class="optcount" id="hc-authors"></span></h3><p><b>[파일 → 문서 정보]</b>의 지은이·마지막 저장한 사람, 제목·설명 속 개인정보.</p></div>
+        <div class="eg">예: 지은이 <s>홍길동</s> → <ins>(지움)</ins>, 제목 ‘<s>홍길동</s> 상담 기록’ → ‘<ins>홍*동</ins> 상담 기록’</div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="hopt-doc_props" checked><span></span></label></div>
       </div>
       <div class="opt on">
-        <label class="switch"><input type="checkbox" id="hopt-track_authors" checked><span></span></label>
-        <div class="txt">
-          <h3>변경 추적 작성자 이름<span class="optcount" id="hc-track"></span></h3>
-          <p><b>변경 내용 추적</b>으로 고친 사람 이름. (추적으로 지운 글자는 항상 가립니다)</p>
-          <div class="eg">예: 고친 사람 <s>김담당</s> → <ins>작성자1</ins></div>
-        </div>
+        <span class="badge b-medium risk">중간</span>
+        <div class="txt"><h3>변경 추적 작성자<span class="optcount" id="hc-track"></span></h3><p><b>변경 내용 추적</b>으로 고친 사람 이름. 추적으로 지운 글자는 항상 가립니다.</p></div>
+        <div class="eg">예: 고친 사람 <s>김담당</s> → <ins>작성자1</ins></div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="hopt-track_authors" checked><span></span></label></div>
       </div>
       <div class="opt on">
-        <label class="switch"><input type="checkbox" id="hopt-hyperlinks" checked><span></span></label>
-        <div class="txt">
-          <h3>링크 주소<span class="optcount" id="hc-links"></span></h3>
-          <p>하이퍼링크 주소는 화면 글자와 따로 저장됩니다.</p>
-          <div class="eg">예: 링크 <s>mailto:gildong@example.com</s> → <ins>mailto:gi*****@example.com</ins></div>
-        </div>
+        <span class="badge b-low risk">낮음</span>
+        <div class="txt"><h3>링크 주소<span class="optcount" id="hc-links"></span></h3><p>하이퍼링크 주소는 화면 글자와 따로 저장됩니다.</p></div>
+        <div class="eg">예: <s>mailto:gildong@example.com</s> → <ins>mailto:gi*****@example.com</ins></div>
+        <div class="ctl"><label class="switch"><input type="checkbox" id="hopt-hyperlinks" checked><span></span></label></div>
       </div>
     </div>
     <div class="always">✔ 표·머리말·꼬리말·각주·미주·글상자·숨은 설명은 항상 함께 처리합니다.</div>
@@ -588,6 +625,7 @@
     <button class="btn primary" id="btn-next" onclick="go(NAV[doc].step + 1)">다음 →</button>
   </div>
 </footer>
+</div>
 
 <dialog id="pw-dialog">
   <form method="dialog">
@@ -662,7 +700,7 @@ function render() {
   $("doc-hwpx").classList.toggle("on", doc === "hwpx");
   $("mode-mask").classList.toggle("on", mode === "mask");
   $("mode-restore").classList.toggle("on", mode === "restore");
-  $("steps").classList.toggle("hidden", mode !== "mask");
+  $("steps-box").classList.toggle("hidden", mode !== "mask");
   $("restore").classList.toggle("hidden", mode !== "restore");
   for (let i = 1; i <= 4; i++) {
     $("s" + i).classList.toggle("hidden", !(mode === "mask" && doc === "xlsx" && i === nav.step));
@@ -774,9 +812,13 @@ function catOptions(selected) {
 function renderSheets() {
   const total = analysis.sheets.reduce((a, s) => a + s.columns.filter((c) => c.category).length, 0);
   const hiddenN = analysis.sheets.filter((s) => s.state !== "visible").length;
-  $("sumline").innerHTML = `<span class="chip">📄 ${esc(analysis.name)}</span>
-    <span class="chip">시트 ${analysis.sheets.length}개${hiddenN ? ` (숨긴 시트 ${hiddenN})` : ""}</span>
-    <span class="chip ${total ? "red" : ""}">개인정보 의심 ${total}열</span>` + batchBox();
+  const conf = (lv) => analysis.sheets.reduce((a, s) => a + s.columns.filter((c) => c.category && c.confidence === lv).length, 0);
+  $("sumline").innerHTML = (batchInfo ? `<div class="kpi acc"><b>${batchInfo.length + 1}</b><span>파일</span></div>` : "")
+    + `<div class="kpi"><b>${analysis.sheets.length}</b><span>시트${hiddenN ? ` · 숨김 ${hiddenN}` : ""}</span></div>
+    <div class="kpi ${total ? "red" : ""}"><b>${total}</b><span>의심 열</span></div>
+    <div class="kpi"><b>${conf("high")}</b><span>확실</span></div>
+    <div class="kpi ${conf("medium") ? "amber" : ""}"><b>${conf("medium")}</b><span>확인 필요</span></div>`;
+  $("batch").innerHTML = batchBox();
   $("sheets").innerHTML = analysis.sheets.map((s) => {
     const found = s.columns.filter((c) => c.category);
     const rest = s.columns.length - found.length;
@@ -786,14 +828,14 @@ function renderSheets() {
         ${s.state !== "visible" ? '<span class="badge" style="background:var(--line2);color:var(--sub)">숨긴 시트</span>' : ""}
         <span class="muted">${s.rows}행 · ${s.columns.length}열 중 ${found.length}열 의심</span>
         <span class="grow"></span>
-        ${rest ? `<label class="muted row" style="gap:6px"><input type="checkbox" onchange="toggleAll(${s.index}, this.checked)"> 나머지 ${rest}열도 보기</label>` : ""}
+        ${rest ? `<span class="segmini"><button class="on" onclick="toggleAll(${s.index}, false, this)">의심 열 ${found.length}</button><button onclick="toggleAll(${s.index}, true, this)">전체 열 ${s.columns.length}</button></span>` : ""}
         <label class="muted">제목 줄 <input type="number" min="0" max="50" value="${s.header_row}" style="width:60px" title="열 제목이 있는 행 번호. 0이면 제목 없음" onchange="changeHeader(${s.index}, this.value)"></label>
       </div>
       <div class="tablebox"><table>
         <thead><tr><th>열</th><th>열 제목</th><th>찾은 이유</th><th>예시 (원본 → 결과)</th><th>처리 방법</th><th>항목</th><th class="pfx-h">가명 이름</th></tr></thead>
         <tbody>${s.columns.map(colRow).join("")}</tbody>
       </table>
-      ${found.length ? "" : `<div class="empty extra-empty">개인정보로 보이는 열이 없습니다.${rest ? "<br>직접 고르려면 ‘나머지 열도 보기’를 켜세요." : ""}</div>`}
+      ${found.length ? "" : `<div class="empty extra-empty">개인정보로 보이는 열이 없습니다.${rest ? "<br>직접 고르려면 ‘전체 열’을 누르세요." : ""}</div>`}
       </div>
       ${distinctBox(s)}
     </div>`;
@@ -834,7 +876,7 @@ function batchBox() {
   if (!batchInfo) return "";
   const bad = batchInfo.filter((b) => !b.ok);
   const list = [analysis.name, ...batchInfo.map((b) => b.name)];
-  return `<div class="batchbox"><b>📚 파일 ${list.length}개 일괄 처리</b> · 첫 파일 설정을 같은 시트·열 제목에 적용 · 가명과 대응표 공통
+  return `<div class="batchbox"><b>📚 ${list.length}개 일괄 처리</b><span class="muted">첫 파일 설정을 같은 시트·열 제목에 적용 · 가명·대응표 공통</span>
     <div class="files">${list.map((n, i) => { const b = i ? batchInfo[i - 1] : { ok: true };
       return `<span class="place ${b.ok ? "" : "warnfile"}" title="${esc(b.note || "")}">${b.ok ? "✔" : "⚠"} ${esc(n)}</span>`; }).join("")}</div>
     ${bad.length ? `<div class="warnline">⚠ ${bad.map((b) => esc(b.name)).join(", ")}: 첫 파일과 형식이 다릅니다. 못 찾은 열은 결과에 표시됩니다.</div>` : ""}</div>`;
@@ -887,7 +929,8 @@ function actChanged(sel) {
   renderTabs(); updateFoot(); updateDistinct();
 }
 
-function toggleAll(sheet, on) {
+function toggleAll(sheet, on, btn) {
+  if (btn) btn.parentNode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
   document.querySelectorAll(`.sheet[data-sheet="${sheet}"] tr.extra`).forEach((tr) => tr.classList.toggle("hidden", !on));
   const e = document.querySelector(`.sheet[data-sheet="${sheet}"] .extra-empty`);
   if (e) e.classList.toggle("hidden", on);
@@ -1008,21 +1051,22 @@ async function doProcess() {
   }
 }
 
+/* 저장 결과 요약: 상태 + 항목별 건수 카드 */
+function resultHead(v, cards) {
+  return `<div class="result-hero"><div class="big ${v.count === 0 ? "ok" : "warn"}">${v.count === 0 ? "✓" : "!"}</div>
+    <div><h2>${v.count === 0 ? "완료" : "확인 필요"}</h2>
+    <p class="muted" style="margin:0">${v.count === 0 ? "재검사 결과 남은 개인정보 없음" : "재검사에서 의심 값이 나왔습니다"}</p></div></div>
+    <div class="sumgrid">${cards.map(([label, n, cls]) => `<div class="${cls || (n ? "" : "zero")}"><b>${n || 0}</b><span>${label}</span></div>`).join("")}</div>`;
+}
+
 function renderResult(j) {
   const s = j.stats, v = j.verify;
-  const extra = [
-    s.comments && `메모 ${s.comments}개`, s.formula_caches && `수식 결과 ${s.formula_caches}개`,
-    s.chart_texts && `차트·도형 글자 ${s.chart_texts}개`, s.pivot_caches && `피벗 사본 ${s.pivot_caches}개`,
-    s.doc_props && `문서 정보 ${s.doc_props}개`, s.hyperlinks && `링크 ${s.hyperlinks}개`,
-  ].filter(Boolean).join(", ");
-  let html = `<div class="result-hero"><div class="big">${v.count === 0 ? "✅" : "⚠️"}</div>
-    <h2>${v.count === 0 ? "완료" : "확인 필요"}</h2>
-    <p class="muted" style="margin:0">셀 ${s.cells}개 변경.${extra ? "<br>숨은 정보: " + extra + " 정리" : ""}</p></div>`;
-  if (v.count === 0) {
-    html += '<div class="msg ok">재검사 결과 남은 개인정보 없음.</div>';
-  } else if (j.batch) {
+  let html = resultHead(v, [["바꾼 셀", s.cells, "main"], ["남은 의심 값", v.count, v.count ? "bad" : ""],
+    ["메모", s.comments], ["피벗 사본", s.pivot_caches], ["수식 결과", s.formula_caches],
+    ["차트·도형 글자", s.chart_texts], ["문서 정보", s.doc_props], ["링크", s.hyperlinks]]);
+  if (v.count && j.batch) {
     html += `<div class="msg warn">의심 값 ${v.count}건이 남았습니다. 아래 표에서 파일을 확인하세요.</div>`;
-  } else {
+  } else if (v.count) {
     html += `<div class="msg warn">의심 값 ${v.count}건${v.truncated ? " 이상" : ""}이 남았습니다. 2단계에서 설정을 바꿔 다시 저장하세요.</div>
       <div class="tablebox" style="margin-top:10px;max-height:220px;min-height:0"><table><thead><tr><th>위치</th><th>셀</th><th>항목</th><th>값</th></tr></thead><tbody>
       ${v.findings.slice(0, 100).map((f) => `<tr><td>${esc(f.where)}</td><td class="col">${esc(f.ref)}</td><td>${esc(f.label)}</td><td>${esc(f.preview)}</td></tr>`).join("")}
@@ -1037,7 +1081,7 @@ function renderResult(j) {
   }
   html += `<div class="downloads">
     <a class="btn primary" href="/api/job/${job}/download/result">${j.batch ? `📦 결과 파일 ${j.batch.length}개 받기 (zip)` : "📄 결과 파일 받기"}</a>
-    ${j.has_mapping ? `<a class="btn soft" href="/api/job/${job}/download/mapping" style="background:var(--violet-w);color:var(--violet)">🔑 되돌리기용 대응표 받기</a>` : ""}
+    ${j.has_mapping ? `<a class="btn violet" href="/api/job/${job}/download/mapping">🔑 되돌리기용 대응표 받기</a>` : ""}
   </div>`;
   if (j.has_mapping) html += `<div class="next"><b>🔑 대응표</b> (가명 ${j.pseudonyms}개, 마스킹·비우기 ${j.masked}칸) · 결과 파일만 전달하고 대응표·암호는 따로 보관. 복원은 <a href="#" onclick="showMode('restore');return false">되돌리기</a>에서.</div>`;
   html += `<p style="text-align:center;margin:14px 0 0"><button class="linkbtn" onclick="$('save-card').classList.remove('hidden');this.remove()">다시 저장</button></p>`;
@@ -1140,9 +1184,10 @@ function hRender() {
   const total = items.reduce((a, it) => a + it.count, 0);
   const where = [sm.tables && `표 ${sm.tables}개`, sm.places.header && "머리말", sm.places.footer && "꼬리말",
     (sm.places.footnote || sm.places.endnote) && "각주·미주", sm.memos && `메모 ${sm.memos}개`, sm.places.hidden_comment && "숨은 설명"].filter(Boolean);
-  $("hsum").innerHTML = `<span class="chip">📝 ${esc(H.name)}</span>
-    <span class="chip">문단 ${sm.paragraphs}개${where.length ? " · " + where.join(" · ") : ""}</span>
-    <span class="chip ${items.length ? "red" : ""}">개인정보 ${items.length}개 (문서 속 ${total}곳)</span>`;
+  $("hsum").innerHTML = `<div class="kpi" title="${esc(where.join(" · "))}"><b>${sm.paragraphs}</b><span>문단${sm.tables ? ` · 표 ${sm.tables}` : ""}</span></div>
+    <div class="kpi ${items.length ? "red" : ""}"><b>${items.length}</b><span>개인정보</span></div>
+    <div class="kpi"><b>${total}</b><span>문서 속 위치</span></div>
+    <div class="kpi ${sm.memos ? "amber" : ""}"><b>${sm.memos || 0}</b><span>메모</span></div>`;
   // 항목 탭
   const cats = {};
   items.forEach((it) => { cats[it.category] = (cats[it.category] || 0) + 1; });
@@ -1315,14 +1360,10 @@ async function hProcess() {
 
 function hRenderResult(j) {
   const s = j.stats, v = j.verify;
-  const extra = [s.memos && `메모 ${s.memos}개`, s.doc_props && `문서 정보 ${s.doc_props}곳`, s.preview && "미리보기",
-    s.track_authors && `변경 추적 작성자 ${s.track_authors}명`, s.hyperlinks && `링크 ${s.hyperlinks}개`].filter(Boolean).join(", ");
-  let html = `<div class="result-hero"><div class="big">${v.count === 0 ? "✅" : "⚠️"}</div>
-    <h2>${v.count === 0 ? "완료" : "확인 필요"}</h2>
-    <p class="muted" style="margin:0">${s.texts}곳 변경.${extra ? "<br>숨은 정보: " + extra + " 정리" : ""}</p></div>`;
-  if (v.count === 0) {
-    html += '<div class="msg ok">재검사 결과 남은 개인정보 없음.</div>';
-  } else {
+  let html = resultHead(v, [["바꾼 곳", s.texts, "main"], ["남은 의심 값", v.count, v.count ? "bad" : ""],
+    ["메모", s.memos], ["미리보기", s.preview ? 1 : 0], ["문서 정보", s.doc_props],
+    ["변경 추적 작성자", s.track_authors], ["링크", s.hyperlinks]]);
+  if (v.count) {
     html += `<div class="msg warn">의심 값 ${v.count}건${v.truncated ? " 이상" : ""}이 남았습니다. 2단계에서 체크하거나 직접 추가 후 다시 저장하세요.</div>
       <div class="tablebox" style="margin-top:10px;max-height:220px;min-height:0"><table><thead><tr><th>위치</th><th>항목</th><th>값</th></tr></thead><tbody>
       ${v.findings.slice(0, 100).map((f) => `<tr><td>${esc(f.where)}</td><td>${esc(f.label)}</td><td>${esc(f.preview)}</td></tr>`).join("")}
@@ -1330,7 +1371,7 @@ function hRenderResult(j) {
   }
   html += `<div class="downloads">
     <a class="btn primary" href="/api/job/${H.job}/download/result">📝 결과 문서 받기</a>
-    ${j.has_mapping ? `<a class="btn soft" href="/api/job/${H.job}/download/mapping" style="background:var(--violet-w);color:var(--violet)">🔑 되돌리기용 대응표 받기</a>` : ""}
+    ${j.has_mapping ? `<a class="btn violet" href="/api/job/${H.job}/download/mapping">🔑 되돌리기용 대응표 받기</a>` : ""}
   </div>`;
   if (j.has_mapping) html += `<div class="next"><b>🔑 대응표</b> (가명 ${j.pseudonyms}개, 마스킹 ${j.masked}곳) · 결과 문서만 전달하고 대응표·암호는 따로 보관. 복원은 <a href="#" onclick="showMode('restore');return false">되돌리기</a>에서.</div>`;
   html += `<p style="text-align:center;margin:14px 0 0"><button class="linkbtn" onclick="$('hsave-card').classList.remove('hidden');this.remove()">다시 저장</button></p>`;
