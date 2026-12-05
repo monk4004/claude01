@@ -71,22 +71,34 @@ def _resolve_columns(config: dict) -> dict[str, dict]:
     return cols
 
 
-def process(data: bytes, config: dict, password: str | None = None, preview_rows: int = 0) -> Result:
+def process(data: bytes, config: dict, password: str | None = None, preview_rows: int = 0,
+            pseudo: Pseudonymizer | None = None) -> Result:
+    """pseudo를 넘기면 여러 파일에 같은 가명표를 씀 (같은 사람 = 같은 가명)."""
     pkg = Package(data, password)
     wb = Workbook(pkg)
     cols = _resolve_columns(config)
     opts = DEFAULT_OPTIONS | (config.get("options") or {})
     header_override = {str(k): int(v) for k, v in (config.get("header_rows") or {}).items()}
-    pseudo = Pseudonymizer()
+    pseudo = pseudo if pseudo is not None else Pseudonymizer()
     replacements: dict[str, str] = {}
     stats = {"cells": 0, "by_column": {}, "formula_caches": 0, "comments": 0, "pivot_caches": 0,
              "chart_texts": 0, "doc_props": 0, "hyperlinks": 0, "shared_strings_blanked": 0}
     preview: dict[str, list] = {}
+    distinct_cfg = {str(k): [str(c) for c in v] for k, v in (config.get("distinct") or {}).items() if v}
+    ambiguous: dict[str, str] = {}
 
     # 1) 셀 값
     for sheet in wb.sheets:
         header_row = header_override.get(str(sheet.index), find_header_row(sheet))
         headers = {c.col: c.text for c in sheet.cells if c.row == header_row}
+        # 동명이인 구분: 이름(성명 항목) 가명에 같은 행의 기준 열 값을 함께 씀. 바꾸기 전 원래 값으로.
+        dcols = distinct_cfg.get(str(sheet.index), [])
+        row_vals: dict[tuple[int, str], str] = {}
+        if dcols:
+            row_vals = {(c.row, col_letter(c.col)): c.text for c in sheet.cells
+                        if c.row > header_row and col_letter(c.col) in dcols}
+        hdr_l = {col_letter(k): v.strip() for k, v in headers.items()}
+        dcats = {d: (cols.get(f"{sheet.index}:{d}") or {}).get("category", "generic") for d in dcols}
         sheet_prev = []
         for cell in sheet.cells:
             if cell.row <= header_row or not cell.text.strip() or cell.kind in ("bool", "err"):
@@ -100,7 +112,14 @@ def process(data: bytes, config: dict, password: str | None = None, preview_rows
             if act == "mask":
                 new = mask_value(spec["category"], orig)
             elif act == "pseudo":
-                new = pseudo.get(spec["prefix"], spec["category"], orig, cell.kind, f"{sheet.name}!{cell.ref}")
+                distinct = ()
+                if dcols and spec["category"] == "name":
+                    cl = col_letter(cell.col)
+                    distinct = tuple((hdr_l.get(d) or d, dcats[d], row_vals.get((cell.row, d), ""))
+                                     for d in dcols if d != cl)
+                new = pseudo.get(spec["prefix"], spec["category"], orig, cell.kind,
+                                 f"{pseudo.current_file + ' ' if pseudo.current_file else ''}{sheet.name}!{cell.ref}",
+                                 distinct)
             elif act == "partial":
                 new, n = mask_in_text(orig)
                 if not n:
@@ -114,6 +133,8 @@ def process(data: bytes, config: dict, password: str | None = None, preview_rows
                 wb.clear(sheet, cell)
             else:
                 wb.set_text(sheet, cell, new)
+            if orig in replacements and replacements[orig] != new and act == "pseudo":
+                ambiguous[orig] = spec["category"]  # 동명이인: 숨은 곳의 이름은 어느 가명인지 몰라 마스킹
             replacements[orig] = new
             stats["cells"] += 1
             stats["by_column"][key] = stats["by_column"].get(key, 0) + 1
@@ -123,6 +144,8 @@ def process(data: bytes, config: dict, password: str | None = None, preview_rows
         if sheet_prev:
             preview[str(sheet.index)] = sheet_prev
 
+    for o, cat in ambiguous.items():
+        replacements[o] = mask_value(cat, o)
     sanitize = Sanitizer(replacements)
     originals = set(replacements)
 

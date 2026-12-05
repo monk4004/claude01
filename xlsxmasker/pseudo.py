@@ -11,8 +11,10 @@ from .xlsx_io import M, Package, Workbook, encrypt_xlsx, split_ref
 DIGIT_CATS = {"phone", "rrn", "card", "account", "license"}
 MAP_SHEET = "가명대응표"
 MAP_HEADERS = ["항목", "가명", "원래 값", "원래 형식", "처음 나온 위치"]
+MAP_DISTINCT_HEADER = "구분 값"  # 동명이인 구분을 켰을 때만 붙는 6번째 열
 MASK_SHEET = "마스킹대응표"
 MASK_HEADERS = ["시트", "열 제목", "원래 열", "행", "바뀐 값", "원래 값", "원래 형식", "처리"]
+MASK_FILE_HEADER = "파일"  # 여러 파일을 한꺼번에 가린 대응표에만 붙는 9번째 열
 DOC_MASK_SHEET = "문서마스킹대응표"
 DOC_MASK_HEADERS = ["순서", "위치", "바뀐 값", "원래 값", "항목", "처리"]
 
@@ -33,6 +35,7 @@ class Entry:
     original: str
     kind: str
     first_at: str
+    distinct: str = ""  # 동명이인 구분에 쓴 값 (예: '생년월일 800101')
 
 
 @dataclass
@@ -46,6 +49,7 @@ class MaskEntry:
     original: str
     kind: str
     action: str
+    file: str = ""  # 여러 파일을 한꺼번에 가렸을 때 어느 결과 파일인지
 
 
 @dataclass
@@ -65,23 +69,28 @@ class Pseudonymizer:
     entries: list[Entry] = field(default_factory=list)
     masks: list[MaskEntry] = field(default_factory=list)
     doc_masks: list[DocMaskEntry] = field(default_factory=list)
+    current_file: str = ""  # 일괄 처리 중인 결과 파일 이름 (마스킹 기록에 남김)
     _index: dict = field(default_factory=dict)
     _counter: dict = field(default_factory=dict)
 
-    def get(self, prefix: str, category: str, text: str, kind: str, where: str) -> str:
-        key = (prefix, normalize(category, text))
+    def get(self, prefix: str, category: str, text: str, kind: str, where: str,
+            distinct: tuple[tuple[str, str, str], ...] = ()) -> str:
+        """distinct: 동명이인 구분용 (열 제목, 항목, 값) 묶음. 이름이 같아도 이 값이 다르면 다른 가명."""
+        key = (prefix, normalize(category, text),
+               tuple(normalize("phone" if c == "birth" else c, v) for _, c, v in distinct if str(v).strip()))
         if key in self._index:
             return self._index[key].pseudonym
         n = self._counter.get(prefix, 0) + 1
         self._counter[prefix] = n
-        e = Entry(prefix, f"{prefix}{n:03d}", text, kind, where)
+        label = " · ".join(f"{h} {v}" for h, _, v in distinct if str(v).strip())
+        e = Entry(prefix, f"{prefix}{n:03d}", text, kind, where, label)
         self._index[key] = e
         self.entries.append(e)
         return e.pseudonym
 
     def record_mask(self, sheet: str, header: str, col: str, row: int, masked: str, original: str,
                     kind: str, action: str) -> None:
-        self.masks.append(MaskEntry(sheet, header, col, row, masked, original, kind, action))
+        self.masks.append(MaskEntry(sheet, header, col, row, masked, original, kind, action, self.current_file))
 
     def record_doc_mask(self, entry: DocMaskEntry) -> None:
         self.doc_masks.append(entry)
@@ -97,21 +106,24 @@ class Pseudonymizer:
         wb = OWB()
         ws = wb.active
         ws.title = MAP_SHEET
-        ws.append(MAP_HEADERS)
+        with_distinct = any(e.distinct for e in self.entries)
+        ws.append(MAP_HEADERS + ([MAP_DISTINCT_HEADER] if with_distinct else []))
         for c in ws[1]:
             c.font = Font(bold=True)
         for e in self.entries:
-            ws.append([e.prefix, e.pseudonym, e.original, e.kind, e.first_at])
+            ws.append([e.prefix, e.pseudonym, e.original, e.kind, e.first_at] + ([e.distinct] if with_distinct else []))
             ws.cell(ws.max_row, 3).number_format = "@"
-        for col, width in zip("ABCDE", (12, 14, 36, 10, 24)):
+        for col, width in zip("ABCDEF", (12, 14, 36, 10, 24, 36)):
             ws.column_dimensions[col].width = width
         if self.masks:
             ms = wb.create_sheet(MASK_SHEET)
-            ms.append(MASK_HEADERS)
+            with_file = any(m.file for m in self.masks)
+            ms.append(MASK_HEADERS + ([MASK_FILE_HEADER] if with_file else []))
             for c in ms[1]:
                 c.font = Font(bold=True)
             for m in self.masks:
-                ms.append([m.sheet, m.header, m.col, m.row, m.masked, m.original, m.kind, m.action])
+                ms.append([m.sheet, m.header, m.col, m.row, m.masked, m.original, m.kind, m.action]
+                          + ([m.file] if with_file else []))
                 for ci in (2, 5, 6):
                     ms.cell(ms.max_row, ci).number_format = "@"
             for col, width in zip("ABCDEFGH", (12, 16, 8, 6, 28, 36, 10, 10)):
@@ -162,9 +174,9 @@ def load_mapping(data: bytes, password: str | None) -> MapData:
         for r in sorted(mrows):
             if r == 1:
                 continue
-            g = [mrows[r].get(i, "") for i in range(1, 9)]
+            g = [mrows[r].get(i, "") for i in range(1, 10)]
             try:
-                masks.append(MaskEntry(g[0], g[1], g[2], int(float(g[3])), g[4], g[5], g[6] or "str", g[7]))
+                masks.append(MaskEntry(g[0], g[1], g[2], int(float(g[3])), g[4], g[5], g[6] or "str", g[7], g[8]))
             except ValueError:
                 continue
     doc_masks = []
@@ -289,7 +301,26 @@ def _restore_masks(wb, masks: list[MaskEntry]) -> int:
     return n
 
 
-def restore(data: bytes, password: str | None, mapping: dict[str, tuple[str, str]]) -> tuple[bytes, int]:
+def _stem(name: str) -> str:
+    from .names import nfc
+    stem = nfc(re.split(r"[\\/]", name or "")[-1]).rsplit(".", 1)[0]
+    return re.sub(r"(_복원)+$", "", stem)
+
+
+def masks_for_file(masks: list[MaskEntry], filename: str | None) -> list[MaskEntry]:
+    """여러 파일을 한꺼번에 가린 대응표에서 이 파일의 마스킹 기록만 고름.
+
+    결과 파일 이름(명단_가림.xlsx)으로 맞추고, 이름을 바꿔 맞는 것이 없으면 전부 씀
+    (그래도 셀의 '바뀐 값'이 같아야 되돌리므로 다른 파일 기록이 잘못 들어갈 일은 적음)."""
+    if not filename or not any(m.file for m in masks):
+        return masks
+    stem = _stem(filename)
+    mine = [m for m in masks if m.file and _stem(m.file) == stem]
+    return mine or masks
+
+
+def restore(data: bytes, password: str | None, mapping: dict[str, tuple[str, str]],
+            filename: str | None = None) -> tuple[bytes, int]:
     """가명을 원래 값으로 되돌림. (결과, 되돌린 셀 수)
 
     위치가 아니라 가명 글자 자체로 찾으므로, 가명처리 후 다른 도구(LLM 등)가 열을
@@ -302,7 +333,7 @@ def restore(data: bytes, password: str | None, mapping: dict[str, tuple[str, str
     pkg = Package(data, password)
     wb = Workbook(pkg)
     pat = _pattern(mapping)
-    n = _restore_masks(wb, getattr(mapping, "masks", []))
+    n = _restore_masks(wb, masks_for_file(getattr(mapping, "masks", []), filename))
     if pat is None:
         if n:
             wb.force_recalc()

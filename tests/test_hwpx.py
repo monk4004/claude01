@@ -91,7 +91,7 @@ def test_pseudo_restore_roundtrip():
     assert any("성명001 씨가 010-****-56**로" in t for t in texts)
     mapping = load_mapping(r.pseudo.to_xlsx("암호"), "암호")
     assert mapping["성명001"][0] == "홍길동" and len(mapping.doc_masks) > 5
-    out, n = hwpx.restore(r.output, mapping)
+    out, n, _ = hwpx.restore(r.output, mapping)
     assert n > 10
     assert _texts(out) == _texts(data)
 
@@ -107,7 +107,7 @@ def test_restore_after_llm_edit():
     sec = sec.replace("참고: 성명001 재방문", "요약: 성명002님과 성명001님 모두 재방문 예정")
     pkg.parts["Contents/section0.xml"] = sec.encode()
     edited = pkg.save()
-    out, _ = hwpx.restore(edited, load_mapping(r.pseudo.to_xlsx("pw"), "pw"))
+    out, _, _ = hwpx.restore(edited, load_mapping(r.pseudo.to_xlsx("pw"), "pw"))
     texts = _texts(out)
     assert any("김영희님과 홍길동님 모두 재방문" in t for t in texts)
     assert any("010-1234-5678" in t for t in texts)
@@ -119,7 +119,7 @@ def test_ambiguous_masks_restore_in_order():
     items = [{"category": "name", "value": v, "action": "mask"} for v in ("홍길동", "홍기동")]
     r = hwpx.process(data, {"items": items})
     assert any("홍*동, 홍*동 순서" in t for t in _texts(r.output))
-    out, _ = hwpx.restore(r.output, load_mapping(r.pseudo.to_xlsx("pw"), "pw"))
+    out, _, _ = hwpx.restore(r.output, load_mapping(r.pseudo.to_xlsx("pw"), "pw"))
     assert _texts(out) == _texts(data)
 
 

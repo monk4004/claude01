@@ -155,12 +155,15 @@ def cmd_restore(a) -> int:
     mapping = load_mapping(Path(a.mapping).read_bytes(), pw)
     src = Path(a.file)
     if _is_hwpx_path(a.file):
-        data, n = hwpx.restore(src.read_bytes(), mapping)
+        data, n, skipped = hwpx.restore(src.read_bytes(), mapping)
         out = Path(a.out) if a.out else out_name(src, "복원", ".hwpx")
         out.write_bytes(data)
         print(f"저장: {out}  (되돌린 곳 {n}개)")
+        if skipped:
+            print(f"⚠ 같은 모양으로 가려져 누구 것인지 알 수 없는 값 {skipped}곳은 그대로 두었습니다. "
+                  "LLM에 넘길 파일은 마스킹 대신 가명을 쓰세요.")
         return 0
-    data, n = restore(Path(a.file).read_bytes(), a.password, mapping)
+    data, n = restore(Path(a.file).read_bytes(), a.password, mapping, filename=src.name)
     out = Path(a.out) if a.out else out_name(src, "복원", workbook_ext(data))
     out.write_bytes(data)
     print(f"저장: {out}  (되돌린 셀 {n}개)")

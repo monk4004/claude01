@@ -14,17 +14,18 @@ from urllib.parse import quote
 
 from flask import Flask, abort, jsonify, request, send_file
 
-from . import hwpx
+from . import batch, hwpx
 from .detect import analyze, find_header_row
 from .engine import DEFAULT_OPTIONS, process
-from .names import nfc, out_filename
+from .names import nfc, out_filename, safe_stem
 from .patterns import CATEGORIES
 from .pseudo import load_mapping, restore
 from .verify import verify
 from .xlsx_io import (XLSM_MIME, XLSX_MIME, NotXlsx, Package, PasswordRequired, Workbook, col_letter,
                       decrypt_if_needed, encrypt_xlsx, workbook_ext)
 
-MAX_UPLOAD = 50 * 1024 * 1024
+MAX_FILE = 50 * 1024 * 1024
+MAX_UPLOAD = 300 * 1024 * 1024  # 여러 파일을 한꺼번에 올릴 때 합계
 PREVIEW_ROWS = 15
 
 
@@ -86,7 +87,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
 
     @app.errorhandler(413)
     def _too_big(e):
-        return jsonify(error="파일이 너무 큽니다 (최대 50MB)."), 413
+        return jsonify(error="파일이 너무 큽니다 (파일 하나 50MB, 한꺼번에 올릴 때 합계 300MB까지)."), 413
 
     @app.get("/")
     def index():
@@ -123,9 +124,18 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
 
     @app.post("/api/upload")
     def upload():
-        f = request.files.get("file")
-        if not f or not f.filename:
+        files = [x for x in request.files.getlist("file") if x and x.filename]
+        if not files:
             return jsonify(error="파일을 선택하세요."), 400
+        for x in files:
+            x.stream.seek(0, 2)
+            size = x.stream.tell()
+            x.stream.seek(0)
+            if size > MAX_FILE:
+                return jsonify(error=f"{nfc(x.filename)}: 파일이 너무 큽니다 (최대 50MB)."), 413
+        if len(files) > 1:
+            return _upload_batch(files)
+        f = files[0]
         lower = f.filename.lower()
         if lower.endswith(".hwp"):
             return jsonify(error=hwpx.HWP_GUIDE, doc="hwp"), 400
@@ -149,6 +159,30 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         jid = jobs.add({"name": name, "data": data, "encrypted": encrypted, "result": None})
         return jsonify(job=jid, filename=name, doc="xlsx", encrypted=encrypted, analysis=report)
 
+    def _upload_batch(files):
+        """같은 형식의 엑셀 여러 개: 첫 파일로 검사·설정하고 나머지에 같은 설정을 적용."""
+        if len(files) > batch.MAX_FILES:
+            return jsonify(error=f"한 번에 {batch.MAX_FILES}개까지 올릴 수 있습니다."), 400
+        bad = [x.filename for x in files if not x.filename.lower().endswith((".xlsx", ".xlsm"))]
+        if bad:
+            return jsonify(error="여러 파일 한꺼번에 가리기는 엑셀(xlsx·xlsm) 파일만 됩니다. "
+                                 f"빼야 할 파일: {', '.join(nfc(b) for b in bad[:5])}"), 400
+        password = request.form.get("password") or None
+        loaded, encrypted = [], False
+        for x in files:
+            try:
+                data, enc = decrypt_if_needed(x.read(), password)
+            except PasswordRequired as e:
+                return jsonify(error=f"{nfc(x.filename)}: {e}", need_password=True), 401
+            encrypted = encrypted or enc
+            loaded.append((nfc(x.filename), data))
+        report = analyze(Workbook(Package(loaded[0][1])))
+        checks = batch.check_files(loaded[0][1], loaded[1:])
+        jid = jobs.add({"name": loaded[0][0], "data": loaded[0][1], "batch": loaded[1:], "encrypted": encrypted,
+                        "result": None})
+        return jsonify(job=jid, filename=loaded[0][0], doc="xlsx", encrypted=encrypted, analysis=report,
+                       batch=checks)
+
     @app.post("/api/job/<jid>/find")
     def find_term(jid):
         """한글 문서: 사용자가 직접 넣은 낱말이 문서 어디에 나오는지."""
@@ -159,7 +193,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
             return jsonify(error="두 글자 이상 입력하세요."), 400
         item = hwpx.find_term(job["data"], value, body.get("category") or "generic")
         if item is None:
-            return jsonify(error=f"문서에서 ‘{value}’을(를) 찾지 못했어요."), 404
+            return jsonify(error=f"문서에서 ‘{value}’을(를) 찾지 못했습니다."), 404
         return jsonify(item=item)
 
     @app.post("/api/job/<jid>/analyze")
@@ -192,6 +226,22 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
             job["result"] = {"output": result.output, "mapping": mapping}
             return jsonify(stats=result.stats, verify=report, has_mapping=mapping is not None,
                            pseudonyms=len(result.pseudo.entries), masked=len(result.pseudo.doc_masks))
+        if job.get("batch"):
+            br = batch.process_batch([(job["name"], job["data"]), *job["batch"]], config)
+            if br.pseudo.has_any and not body.get("map_password"):
+                return jsonify(error="되돌리기용 대응표에 걸 암호를 입력하세요."), 400
+            if body.get("result_password"):
+                for fr in br.files:
+                    if fr.output:
+                        fr.output = encrypt_xlsx(fr.output, body["result_password"])
+            mapping = br.pseudo.to_xlsx(body["map_password"]) if br.pseudo.has_any else None
+            job["result"] = {"zip": br.zip_bytes(), "mapping": mapping}
+            files = br.summary()
+            left = sum(f["left"] for f in files)
+            return jsonify(batch=files, stats={"cells": sum(f["cells"] for f in files)},
+                           verify={"count": left, "findings": [], "truncated": False},
+                           has_mapping=mapping is not None, pseudonyms=len(br.pseudo.entries),
+                           masked=len(br.pseudo.masks))
         result = process(job["data"], config)
         if result.pseudo.has_any and not body.get("map_password"):
             return jsonify(error="되돌리기용 대응표에 걸 암호를 입력하세요."), 400
@@ -208,6 +258,9 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
     def download(jid, kind):
         job = jobs.get(jid)
         res = job.get("result") or {}
+        if kind == "result" and res.get("zip"):
+            n = len(job["batch"])
+            return _send(res["zip"], f"{safe_stem(job['name'])}_외{n}개_가림.zip")
         if kind == "result" and res.get("output"):
             ext = ".hwpx" if job.get("doc") == "hwpx" else workbook_ext(job["data"])
             return _send(res["output"], out_filename(job["name"], "가림", ext))
@@ -236,11 +289,12 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
         if f.filename.lower().endswith(".hwp"):
             return jsonify(error=hwpx.HWP_GUIDE), 400
         if hwpx.is_hwpx(raw):
-            data, n = hwpx.restore(raw, mapping)
+            data, n, skipped = hwpx.restore(raw, mapping)
             resp = _send(data, out_filename(f.filename, "복원", ".hwpx"))
             resp.headers["X-Restored-Cells"] = str(n)
+            resp.headers["X-Restore-Skipped"] = str(skipped)
             return resp
-        data, n = restore(raw, request.form.get("password") or None, mapping)
+        data, n = restore(raw, request.form.get("password") or None, mapping, filename=nfc(f.filename))
         resp = _send(data, out_filename(f.filename, "복원", workbook_ext(data)))
         resp.headers["X-Restored-Cells"] = str(n)
         return resp
@@ -250,7 +304,8 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
 
 def _send(data: bytes, filename: str):
     lower = filename.lower()
-    mime = XLSM_MIME if lower.endswith(".xlsm") else hwpx.HWPX_DOWNLOAD_MIME if lower.endswith(".hwpx") else XLSX_MIME
+    mime = (XLSM_MIME if lower.endswith(".xlsm") else hwpx.HWPX_DOWNLOAD_MIME if lower.endswith(".hwpx")
+            else "application/zip" if lower.endswith(".zip") else XLSX_MIME)
     resp = send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=filename)
     resp.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
     return resp
