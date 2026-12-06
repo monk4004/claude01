@@ -63,3 +63,16 @@ def test_text():
     assert n == 3
     assert "010-****-56**" in out and "900101-1******" in out and "gi*****@example.com" in out
     assert mask_in_text("주문번호 2024123456789")[1] == 0  # 날짜가 아닌 13자리는 주민번호 아님
+
+
+def test_account_in_text():
+    # 앞에 계좌·은행 낱말이 있을 때만, 번호 부분만 가림
+    out, n = mask_in_text("환불 계좌: 신한 177-98-380851 / 국민은행 123456789012로 입금")
+    assert n == 2 and "신한 177-98-******" in out and "국민은행 123456******로" in out
+    assert [c for c, _, _ in find_in_text("계좌 110-123-456789")] == ["account"]
+    # 낱말이 없거나 숫자가 적으면 계좌로 보지 않음
+    assert mask_in_text("주문번호 2026-123456-7890")[1] == 0
+    assert mask_in_text("입금일 2026-01-05 처리")[1] == 0
+    # 카드·전화가 먼저
+    assert [c for c, _, _ in find_in_text("하나카드 4074-0775-2684-6333")] == ["card"]
+    assert [c for c, _, _ in find_in_text("계좌 연락처 010-1234-5678")] == ["phone"]

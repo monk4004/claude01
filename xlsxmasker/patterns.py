@@ -89,7 +89,14 @@ TEXT_PATTERNS: dict[str, re.Pattern] = {
     "passport": re.compile(r"(?<![A-Za-z0-9])[MSROGDT]\d{8}(?![A-Za-z0-9])|(?<![A-Za-z0-9])[MSROGDT]\d{3}[A-Z]\d{4}(?![A-Za-z0-9])"),
     "license": re.compile(_NB + r"\d{2}-\d{2}-\d{6}-\d{2}" + _NA),
     "car": re.compile(r"(?<![\d가-힣])\d{2,3}[가-힣]\s?\d{4}" + _NA),
+    # 계좌번호는 모양만으로는 다른 번호와 구분이 안 되므로 앞에 계좌·은행 낱말이 있을 때만 (번호 부분만 가림)
+    "account": re.compile(
+        r"(?:계좌|통장|입금|송금|이체|예금주|환불|은행|뱅크|국민|신한|우리|하나|농협|기업|제일|씨티|새마을|신협|우체국|수협|산업)"
+        r"[^\d\n]{0,12}?(?<![\d-])(\d{2,6}(?:-\d{1,8}){1,4}|\d{10,14})(?![\d-])"
+    ),
 }
+# 계좌번호로 볼 숫자 개수 (그룹이 있는 패턴은 그룹 부분만 개인정보로 봄)
+ACCOUNT_DIGITS = (10, 16)
 
 
 def luhn_ok(digits: str) -> bool:
@@ -188,13 +195,16 @@ def find_in_text(text: str) -> list[tuple[str, int, int]]:
     taken: list[tuple[int, int]] = []
     for cat, pat in TEXT_PATTERNS.items():
         for m in pat.finditer(text):
-            s, e = m.span()
+            g = m.lastindex or 0
+            s, e = m.span(g)
             if any(not (e <= a or s >= b) for a, b in taken):
                 continue
-            digits = re.sub(r"\D", "", m.group())
+            digits = re.sub(r"\D", "", m.group(g))
             if cat == "rrn" and not rrn_date_ok(digits):
                 continue
             if cat == "card" and not luhn_ok(digits):
+                continue
+            if cat == "account" and not ACCOUNT_DIGITS[0] <= len(digits) <= ACCOUNT_DIGITS[1]:
                 continue
             found.append((cat, s, e))
             taken.append((s, e))
