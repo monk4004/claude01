@@ -225,7 +225,7 @@ def create_app(lifecycle: "Lifecycle | None" = None) -> Flask:
             mapping = result.pseudo.to_xlsx(body["map_password"]) if result.pseudo.has_any else None
             job["result"] = {"output": result.output, "mapping": mapping}
             return jsonify(stats=result.stats, verify=report, has_mapping=mapping is not None,
-                           pseudonyms=len(result.pseudo.entries), masked=len(result.pseudo.doc_masks))
+                           pseudonyms=len(result.pseudo.entries), masked=sum(m.action != hwpx.PART_ACTION for m in result.pseudo.doc_masks))
         if job.get("batch"):
             br = batch.process_batch([(job["name"], job["data"]), *job["batch"]], config)
             if br.pseudo.has_any and not body.get("map_password"):

@@ -623,21 +623,40 @@ def process(data: bytes, config: dict, preview_limit: int = 0) -> HwpxResult:
     from .engine import Sanitizer
     sanitize = Sanitizer(rep.replacements)
 
+    # 본문 밖(링크·문서 정보·미리보기)에서 바꾼 글자는 통째로 기록해 두었다가 되돌릴 때 씀
+    part_log: list[tuple[str, str, str]] = []
+
+    def recording(where: str):
+        def fn(s):
+            new = sanitize(s)
+            if s and new != s:
+                part_log.append((where, new, s))
+            return new
+        return fn
+
     # 2) 메모
     stats["memos"] = _memos(pkg, doc, memo_delete, sanitize)
     # 3) 링크 주소 등 누름틀 설정값
     if opts["hyperlinks"]:
-        stats["hyperlinks"] = _field_params(pkg, sanitize)
+        stats["hyperlinks"] = _field_params(pkg, recording(PART_WHERE["field"]))
     # 4) 문서 정보
     if opts["doc_props"]:
-        stats["doc_props"] = _doc_props(pkg, sanitize)
+        stats["doc_props"] = _doc_props(pkg, recording(PART_WHERE["meta"]))
     # 5) 변경 추적 작성자
     if opts["track_authors"]:
         stats["track_authors"] = _scrub_track_authors(pkg)
     # 6) 미리보기
     if opts["preview"]:
-        stats["preview"] = _preview(pkg, doc, sanitize)
+        stats["preview"] = _preview(pkg, doc, recording(PART_WHERE["preview"]))
+    for where, new, orig in part_log:
+        order += 1
+        pseudo.record_doc_mask(DocMaskEntry(order, where, new, orig, "text", PART_ACTION))
     return HwpxResult(pkg.save(), pseudo, set(rep.replacements), stats, preview)
+
+
+# 본문 밖 글자 기록: 대응표 '문서 마스킹' 시트에 처리 방식 PART_ACTION으로 남김 (본문 순서 맞추기에는 안 씀)
+PART_ACTION = "part"
+PART_WHERE = {"field": "링크·누름틀 설정", "meta": "문서 정보", "preview": "미리보기 글자"}
 
 
 def _memos(pkg: HwpxPackage, doc: Document, delete: bool, sanitize) -> int:
@@ -882,7 +901,11 @@ def restore(data: bytes, mapping) -> tuple[bytes, int, int]:
     doc = Document(pkg)
     queues: dict[str, list[str]] = {}
     origins: dict[str, set[str]] = {}
+    parts: dict[str, list[str]] = {}  # 본문 밖에서 통째로 바뀐 글자 → 원래 글자 (나온 순서)
     for m in sorted(getattr(mapping, "doc_masks", []), key=lambda m: m.order):
+        if m.action == PART_ACTION:
+            parts.setdefault(m.masked, []).append(m.original)
+            continue
         if not m.masked:
             continue
         queues.setdefault(m.masked, []).append(m.original)
@@ -898,9 +921,9 @@ def restore(data: bytes, mapping) -> tuple[bytes, int, int]:
         values.append(("mask", masked, ""))
     for masked, origs in sheet_origins.items():
         values.append(("sheet", masked, next(iter(origs)) if len(origs) == 1 else ""))
-    if not values:
+    if not values and not parts:
         return pkg.save(), 0, 0
-    alts = []
+    alts = ["(?!)"]
     for i, (kind, v, _o) in sorted(enumerate(values), key=lambda x: -len(x[1][1])):
         if kind == "pseudo":
             alts.append(f"(?P<v{i}>(?<![0-9A-Za-z가-힣]){re.escape(v)}(?![0-9]))")
@@ -929,4 +952,58 @@ def restore(data: bytes, mapping) -> tuple[bytes, int, int]:
             p.apply(edits)
             pkg.touch(p.part)
             n += len(edits)
+
+    # 본문 밖: 기록된 글자와 통째로 같으면 원래 글자로, 아니면(누가 고친 경우) 가명과
+    # 원래 값이 하나뿐인 마스킹만 되돌림
+    def fix(s: str | None) -> str | None:
+        nonlocal n
+        if not s:
+            return s
+        q = parts.get(s)
+        if q:
+            n += 1
+            return q.pop(0) if len(q) > 1 else q[0]
+
+        def one(m):
+            nonlocal n
+            kind, v, orig = values[int(m.lastgroup[1:])]
+            if kind == "mask":
+                if len(origins[v]) != 1:
+                    return m.group()
+                orig = next(iter(origins[v]))
+            if not orig:
+                return m.group()
+            n += 1
+            return orig
+        return pat.sub(one, s) if values else s
+
+    name = "Contents/content.hpf"
+    if name in pkg.parts:
+        root = pkg.xml(name)
+        for el in root.iter():
+            if not isinstance(el.tag, str) or not el.text:
+                continue
+            local = _local(el).lower()
+            key = el.get("name", "").lower() if local == "meta" else local
+            if key in _META_TEXT:
+                new = fix(el.text)
+                if new != el.text:
+                    el.text = new
+                    pkg.touch(name)
+    for part in pkg.text_parts():
+        root = pkg.xml(part)
+        for fb in root.iter("{*}fieldBegin"):
+            if fb.get("type") == "MEMO":
+                continue
+            for sp in fb.iter("{*}stringParam"):
+                new = fix(sp.text)
+                if new != sp.text:
+                    sp.text = new
+                    pkg.touch(part)
+    name = "Preview/PrvText.txt"
+    if name in pkg.parts:
+        text, enc = _decode_text(pkg.parts[name])
+        new = "\r\n".join(fix(line) or "" for line in text.split("\r\n"))
+        if new != text:
+            pkg.set_bytes(name, new.encode(enc))
     return pkg.save(), n, skipped

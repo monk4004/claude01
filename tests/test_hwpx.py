@@ -195,3 +195,30 @@ def test_web_flow(client):
     assert rr.status_code == 200 and int(rr.headers["X-Restored-Cells"]) > 10
     assert ".hwpx" in rr.headers["Content-Disposition"]
     assert _texts(rr.data)[1] == "담당자 홍길동 (내선 1234)"
+
+
+def test_account_in_sentence_is_masked():
+    data = build([para("환불 계좌: 신한 177-98-380851 입니다")])
+    found = {(i["category"], i["value"]) for i in hwpx.analyze(data)["items"]}
+    assert ("account", "177-98-380851") in found
+    r = hwpx.process(data, {"items": _items(data)})
+    assert "177-98-380851" not in zipfile.ZipFile(io.BytesIO(r.output)).read("Contents/section0.xml").decode()
+    assert hwpx.verify(r.output, r.originals)["count"] == 0
+
+
+def test_restore_outside_body():
+    """문서 제목·설명, 링크 주소, 미리보기 글자도 원래대로 (지은이·메모처럼 지운 것은 제외)."""
+    data = make_sample()
+    r = hwpx.process(data, {"items": _items(data, pseudo_names=True), "options": {"memos": "mask"}})
+    mapping = load_mapping(r.pseudo.to_xlsx("pw"), "pw")
+    out, _, _ = hwpx.restore(r.output, mapping)
+    a, b, m = (zipfile.ZipFile(io.BytesIO(x)) for x in (data, out, r.output))
+    assert "mailto:gildong@example.com" not in m.read("Contents/section0.xml").decode()
+    assert "mailto:gildong@example.com" in b.read("Contents/section0.xml").decode()
+    for part in ("Preview/PrvText.txt",):
+        assert m.read(part) != a.read(part) and b.read(part) == a.read(part)
+    hpf = b.read("Contents/content.hpf").decode()
+    assert "홍길동 상담 기록" in hpf and "연락처 010-1234-5678" in hpf
+    # 본문 밖 기록은 화면의 '마스킹' 개수와 본문 순서 맞추기에 섞이지 않음
+    assert any(d.action == hwpx.PART_ACTION for d in mapping.doc_masks)
+    assert _texts(out) == _texts(data)
